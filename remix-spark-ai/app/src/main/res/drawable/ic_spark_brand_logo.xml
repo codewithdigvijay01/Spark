@@ -1,0 +1,33 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Official Spark AI Brand Emblem -->
+    <!-- Central Four-Point Star -->
+    <path
+        android:name="spark_center_star"
+        android:fillColor="#FF000000"
+        android:pathData="M 50,37.5 Q 51.8,48.2 62.5,50 Q 51.8,51.8 50,62.5 Q 48.2,51.8 37.5,50 Q 48.2,48.2 50,37.5 Z" />
+    <!-- 5 Interlocking Curved Blades -->
+    <path
+        android:name="spark_blade_1"
+        android:fillColor="#FF000000"
+        android:pathData="M 50.00,12.00 C 66.00,13.50 88.00,27.00 86.00,47.00 C 85.00,61.00 77.00,68.00 68.00,64.00 C 74.00,58.00 74.00,41.00 64.00,30.00 C 58.00,24.00 52.50,19.00 50.00,12.00 Z" />
+    <path
+        android:name="spark_blade_2"
+        android:fillColor="#FF000000"
+        android:pathData="M 86.14,38.26 C 89.66,53.94 83.62,79.03 63.98,83.31 C 50.35,86.69 41.22,81.24 42.25,71.45 C 49.81,75.30 65.98,70.04 73.35,57.13 C 77.20,49.57 80.26,42.80 86.14,38.26 Z" />
+    <path
+        android:name="spark_blade_3"
+        android:fillColor="#FF000000"
+        android:pathData="M 72.34,80.74 C 58.51,88.93 32.78,90.94 22.64,73.59 C 15.22,61.67 17.58,51.31 27.21,49.25 C 25.88,57.63 35.87,71.39 50.43,74.41 C 58.81,75.74 66.20,76.55 72.34,80.74 Z" />
+    <path
+        android:name="spark_blade_4"
+        android:fillColor="#FF000000"
+        android:pathData="M 27.66,80.74 C 15.60,70.12 5.74,46.27 19.11,31.27 C 28.15,20.53 38.74,19.57 43.67,28.09 C 35.29,29.42 25.29,43.17 26.92,57.95 C 28.25,66.33 29.76,73.61 27.66,80.74 Z" />
+    <path
+        android:name="spark_blade_5"
+        android:fillColor="#FF000000"
+        android:pathData="M 13.86,38.26 C 20.23,23.50 39.87,6.75 58.27,14.83 C 71.28,20.11 75.46,29.88 68.88,37.21 C 65.02,29.65 48.86,24.39 35.31,30.50 C 27.74,34.36 21.29,38.04 13.86,38.26 Z" />
+</vector>

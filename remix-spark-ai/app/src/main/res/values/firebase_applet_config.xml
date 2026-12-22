@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-sparkai-3f05375d-7bba-42ba-9326-70de5c901745</string>
+    <string name="recaptcha_site_key" translatable="false">6LfhyAQuAAAAACnNKJ6Nbqmq4iyLi_qZy7_9knbs</string>
+</resources>

@@ -1,0 +1,743 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Spark AI user profile stored per user UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL."
+        },
+        "defaultPersonaId": {
+          "type": "string",
+          "description": "Optional default persona ID selected in Account."
+        },
+        "customKnowAboutYou": {
+          "type": "string",
+          "description": "Optional custom instruction: What should Spark know about you (max 400 chars)."
+        },
+        "customHowToRespond": {
+          "type": "string",
+          "description": "Optional custom instruction: How should Spark respond (max 400 chars)."
+        },
+        "memoryPaused": {
+          "type": "boolean",
+          "description": "Optional flag indicating whether Spark Memory is paused."
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["child_under_13", "teen_13_17", "adult_18_plus"],
+          "description": "Coarse age group only (never stores exact date of birth)."
+        },
+        "ageSource": {
+          "type": "string",
+          "enum": ["google", "self"],
+          "description": "Verification source for ageGroup: google or self."
+        },
+        "ageVerifiedAt": {
+          "type": "integer",
+          "description": "Epoch milliseconds when ageGroup was verified or declared."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last profile update timestamp."
+        }
+      },
+      "required": ["userId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A persistent AI chat conversation session belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short summary title of the chat session."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Snippet of the most recent message in the session."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in the session."
+        },
+        "selectedToolId": {
+          "type": "string",
+          "description": "Optional active tool identifier for the session."
+        },
+        "selectedToolLabel": {
+          "type": "string",
+          "description": "Optional active tool label for the session."
+        },
+        "personaId": {
+          "type": "string",
+          "description": "Optional active persona ID for this chat session."
+        },
+        "dontUseMemory": {
+          "type": "boolean",
+          "description": "Optional per-chat opt-out switch for Spark Memory."
+        },
+        "examMode": {
+          "type": "boolean",
+          "description": "Optional per-chat Exam Mode switch for concise answers and key points only."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Session creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last message/activity timestamp used for sorting."
+        }
+      },
+      "required": ["userId", "title", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single user or AI message inside a chat session.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The owner Firebase Auth UID."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Parent chat session ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Sender role: 'user' or 'model'."
+        },
+        "text": {
+          "type": "string",
+          "description": "Markdown or plain text content of the message."
+        },
+        "usedWebSearch": {
+          "type": "boolean",
+          "description": "Whether Google Search grounding was used for this message."
+        },
+        "webSearchQueries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Search queries executed for grounding."
+        },
+        "usedMemoryIdsJson": {
+          "type": "string",
+          "description": "JSON array of memory item IDs used to personalize this answer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Message creation timestamp."
+        }
+      },
+      "required": ["userId", "sessionId", "role", "text", "usedWebSearch", "createdAt"]
+    },
+    "UserPersona": {
+      "title": "UserPersona",
+      "description": "A custom AI persona created by the user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "iconName": { "type": "string" },
+        "instruction": { "type": "string" },
+        "toneChips": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "languagePreference": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "name", "instruction"]
+    },
+    "UserMemory": {
+      "title": "UserMemory",
+      "description": "A user-approved memory fact stored in Spark Memory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "sourceChatId": { "type": "string" },
+        "sourceChatTitle": { "type": "string" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "userId", "content", "createdAt"]
+    },
+    "StudyDeck": {
+      "title": "StudyDeck",
+      "description": "A flashcard or quiz deck saved in Study Tools.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "deckType": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "language": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" },
+        "lastStudiedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "title", "deckType", "itemsJson"]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "A structured study note saved in Study Tools.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "markdownContent": { "type": "string" },
+        "structuredJson": { "type": "string" },
+        "sourceChatId": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "title", "markdownContent"]
+    },
+    "CustomTool": {
+      "title": "CustomTool",
+      "description": "A custom user-defined tool in My Tools.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "iconName": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "description": { "type": "string" },
+        "instruction": { "type": "string" },
+        "fieldsJson": { "type": "string" },
+        "outputFormat": { "type": "string" },
+        "sampleInput": { "type": "string" },
+        "isImported": { "type": "boolean" },
+        "isTrusted": { "type": "boolean" },
+        "allowMemoryAccess": { "type": "boolean" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "name", "instruction"]
+    },
+    "ScheduledTask": {
+      "title": "ScheduledTask",
+      "description": "An AI-scheduled task or autonomous workflow stored per user.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "actionPlan": { "type": "string" },
+        "scheduleType": { "type": "string" },
+        "scheduledAt": { "type": "integer" },
+        "timezone": { "type": "string" },
+        "recurrence": { "type": "string" },
+        "executionStatus": { "type": "string" },
+        "requiredIntegrations": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "approvalStatus": { "type": "string" },
+        "notificationPreferences": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" },
+        "lastExecutedAt": { "type": "integer" },
+        "nextExecutionAt": { "type": "integer" },
+        "idempotencyKey": { "type": "string" },
+        "lastResultSummary": { "type": "string" },
+        "lastErrorReason": { "type": "string" },
+        "retryCount": { "type": "integer" }
+      },
+      "required": [
+        "taskId",
+        "ownerId",
+        "title",
+        "description",
+        "actionPlan",
+        "scheduleType",
+        "scheduledAt",
+        "timezone",
+        "recurrence",
+        "executionStatus",
+        "requiredIntegrations",
+        "approvalStatus",
+        "notificationPreferences",
+        "createdAt",
+        "updatedAt",
+        "lastExecutedAt",
+        "nextExecutionAt"
+      ]
+    },
+    "IntegrationConnection": {
+      "title": "IntegrationConnection",
+      "description": "Metadata and status reference for an external service integration (never stores plain-text OAuth tokens).",
+      "type": "object",
+      "properties": {
+        "integrationId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "serviceName": { "type": "string" },
+        "category": { "type": "string" },
+        "connectionStatus": { "type": "string" },
+        "grantedScopes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "accountLabel": { "type": "string" },
+        "credentialReferenceId": { "type": "string" },
+        "connectedAt": { "type": "integer" },
+        "expiresAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": [
+        "integrationId",
+        "ownerId",
+        "serviceName",
+        "category",
+        "connectionStatus",
+        "grantedScopes",
+        "updatedAt"
+      ]
+    },
+    "ExecutionHistoryRecord": {
+      "title": "ExecutionHistoryRecord",
+      "description": "Execution timeline and result log for a scheduled task run.",
+      "type": "object",
+      "properties": {
+        "executionId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "status": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "timelineJson": { "type": "string" },
+        "resultSummary": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "startedAt": { "type": "integer" },
+        "completedAt": { "type": "integer" }
+      },
+      "required": [
+        "executionId",
+        "taskId",
+        "ownerId",
+        "taskTitle",
+        "status",
+        "idempotencyKey",
+        "timelineJson",
+        "startedAt",
+        "completedAt"
+      ]
+    },
+    "TaskPermissionRecord": {
+      "title": "TaskPermissionRecord",
+      "description": "User permission state recorded for scheduled task requirements.",
+      "type": "object",
+      "properties": {
+        "permissionId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "permissionType": { "type": "string" },
+        "status": { "type": "string" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["permissionId", "ownerId", "permissionType", "status", "updatedAt"]
+    },
+    "InstalledPluginRecord": {
+      "title": "InstalledPluginRecord",
+      "description": "Record of a validated and installed Spark AI plugin and its registered AI tools.",
+      "type": "object",
+      "properties": {
+        "pluginId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "installedVersion": { "type": "string" },
+        "manifestVersion": { "type": "string" },
+        "installationStatus": { "type": "string" },
+        "isEnabled": { "type": "boolean" },
+        "registeredToolIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "grantedPermissions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "packageSignatureHash": { "type": "string" },
+        "installedAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": [
+        "pluginId",
+        "ownerId",
+        "name",
+        "installedVersion",
+        "manifestVersion",
+        "installationStatus",
+        "isEnabled",
+        "registeredToolIds",
+        "installedAt",
+        "updatedAt"
+      ]
+    },
+    "PluginExecutionLogRecord": {
+      "title": "PluginExecutionLogRecord",
+      "description": "Audit log of an AI plugin tool execution.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "pluginId": { "type": "string" },
+        "pluginName": { "type": "string" },
+        "toolId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "inputSummary": { "type": "string" },
+        "outputSummary": { "type": "string" },
+        "status": { "type": "string" },
+        "wasConfirmedByUser": { "type": "boolean" },
+        "executedAt": { "type": "integer" }
+      },
+      "required": [
+        "logId",
+        "ownerId",
+        "pluginId",
+        "pluginName",
+        "toolId",
+        "toolName",
+        "status",
+        "wasConfirmedByUser",
+        "executedAt"
+      ]
+    },
+    "PersonalitySettings": {
+      "title": "PersonalitySettings",
+      "description": "User Personality tone, formatting sliders, and custom instructions saved at users/{uid}/settings/personality.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "styleTone": {
+          "type": "string",
+          "enum": ["Default", "Professional", "Friendly", "Candid", "Efficient"]
+        },
+        "warmth": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "enthusiasm": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "headersAndLists": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "emoji": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "customInstructions": { "type": "string", "maxLength": 1500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "styleTone", "warmth", "enthusiasm", "headersAndLists", "emoji", "updatedAt"]
+    },
+    "MemorySummary": {
+      "title": "MemorySummary",
+      "description": "Cached LLM-generated overview and topic sections distilled from user memories.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "overview": { "type": "string", "maxLength": 2000 },
+        "sectionsJson": { "type": "string", "maxLength": 15000 },
+        "dominantLanguage": { "type": "string", "maxLength": 60 },
+        "memoryCountAtGeneration": { "type": "integer", "minimum": 0 },
+        "generatedAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["userId", "overview", "sectionsJson", "memoryCountAtGeneration", "generatedAt", "updatedAt"]
+    },
+    "GoogleConnectionStatus": {
+      "title": "GoogleConnectionStatus",
+      "description": "Non-secret Google OAuth connection status managed server-side by Cloud Functions.",
+      "type": "object",
+      "properties": {
+        "integrationId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "grantedScopes": { "type": "array", "items": { "type": "string" } },
+        "connected": { "type": "boolean" },
+        "healthStatus": { "type": "string" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["integrationId", "ownerId", "email", "grantedScopes", "connected", "updatedAt"]
+    },
+    "PrivateGoogleTokenVault": {
+      "title": "PrivateGoogleTokenVault",
+      "description": "Server-only AES-256-GCM encrypted Google OAuth access & refresh token storage. Client access is denied.",
+      "type": "object",
+      "properties": {
+        "integrationId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "email": { "type": "string" },
+        "iv": { "type": "string" },
+        "ciphertext": { "type": "string" },
+        "authTag": { "type": "string" },
+        "expiresAtMs": { "type": "integer" }
+      },
+      "required": ["integrationId", "ownerId", "iv", "ciphertext", "authTag"]
+    },
+    "FamilyInvite": {
+      "title": "FamilyInvite",
+      "description": "Family supervision invitation sent by email or hashed phone number with an 8-character code.",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string" },
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromEmail": { "type": "string" },
+        "inviteMethod": { "type": "string", "enum": ["email", "phone"] },
+        "toEmail": { "type": "string" },
+        "phoneHash": { "type": "string", "description": "SHA-256 hex digest of normalized phone digits (never raw phone)." },
+        "relation": { "type": "string", "enum": ["parent", "child"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined", "expired", "cancelled"] },
+        "code": { "type": "string" },
+        "acceptedByUid": { "type": "string" },
+        "acceptedByName": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "expiresAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["inviteId", "fromUid", "fromName", "inviteMethod", "relation", "status", "code", "createdAt", "expiresAt", "updatedAt"]
+    },
+    "FamilyLink": {
+      "title": "FamilyLink",
+      "description": "Verified parent-child supervision link stored at /families/{parentUid_childUid}.",
+      "type": "object",
+      "properties": {
+        "linkId": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "parentEmail": { "type": "string" },
+        "childUid": { "type": "string" },
+        "childName": { "type": "string" },
+        "childEmail": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "unlinked"] },
+        "inviteId": { "type": "string" },
+        "unlinkedByUid": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["linkId", "parentUid", "parentName", "childUid", "childName", "status", "inviteId", "createdAt", "updatedAt"]
+    },
+    "ParentalControlsConfig": {
+      "title": "ParentalControlsConfig",
+      "description": "Parent-managed supervision settings for a linked child stored at /parentalControls/{childUid}. Read-only to the child.",
+      "type": "object",
+      "properties": {
+        "childUid": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "dailyLimitEnabled": { "type": "boolean" },
+        "dailyLimitMinutes": { "type": "integer" },
+        "quietHoursEnabled": { "type": "boolean" },
+        "quietStartMinuteOfDay": { "type": "integer" },
+        "quietEndMinuteOfDay": { "type": "integer" },
+        "quietDaysMask": { "type": "integer" },
+        "timezoneId": { "type": "string" },
+        "imageGenAllowed": { "type": "boolean" },
+        "webSearchAllowed": { "type": "boolean" },
+        "pluginsAllowed": { "type": "boolean" },
+        "phoneControlAllowed": { "type": "boolean" },
+        "voiceAllowed": { "type": "boolean" },
+        "contentSafetyMode": { "type": "string", "enum": ["standard", "strict"] },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": [
+        "childUid",
+        "parentUid",
+        "parentName",
+        "dailyLimitEnabled",
+        "dailyLimitMinutes",
+        "quietHoursEnabled",
+        "quietStartMinuteOfDay",
+        "quietEndMinuteOfDay",
+        "quietDaysMask",
+        "timezoneId",
+        "imageGenAllowed",
+        "webSearchAllowed",
+        "pluginsAllowed",
+        "phoneControlAllowed",
+        "voiceAllowed",
+        "contentSafetyMode",
+        "updatedAt"
+      ]
+    },
+    "FamilyUsageSummary": {
+      "title": "FamilyUsageSummary",
+      "description": "Privacy-preserving daily usage minutes summary for a supervised child (never contains chat content).",
+      "type": "object",
+      "properties": {
+        "childUid": { "type": "string" },
+        "parentUid": { "type": "string" },
+        "dayEpoch": { "type": "integer" },
+        "dateLabel": { "type": "string" },
+        "usedMinutesToday": { "type": "integer" },
+        "weeklyMinutesJson": { "type": "string" },
+        "updatedAt": { "type": "integer" }
+      },
+      "required": ["childUid", "parentUid", "dayEpoch", "dateLabel", "usedMinutesToday", "weeklyMinutesJson", "updatedAt"]
+    },
+    "NotificationSettings": {
+      "title": "NotificationSettings",
+      "description": "Per-user notification preferences (muteAll, quiet hours, daily tip time, and per-category delivery modes) stored at users/{uid}/settings/notifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "muteAll": { "type": "boolean" },
+        "quietHoursEnabled": { "type": "boolean" },
+        "quietStartMinute": { "type": "integer" },
+        "quietEndMinute": { "type": "integer" },
+        "dailyTipMinute": { "type": "integer" },
+        "schedules": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "sparkAgent": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "responses": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "tasks": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "personalizedTips": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "usage": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "projects": { "type": "string", "enum": ["push_and_in_app", "in_app_only", "off"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "muteAll",
+        "quietHoursEnabled",
+        "quietStartMinute",
+        "quietEndMinute",
+        "dailyTipMinute",
+        "schedules",
+        "sparkAgent",
+        "responses",
+        "tasks",
+        "personalizedTips",
+        "usage",
+        "projects",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile document."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "Chat sessions owned by the user."
+    },
+    "/users/{userId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a user's chat session."
+    },
+    "/users/{userId}/personas/{personaId}": {
+      "schema": { "$ref": "#/entities/UserPersona" },
+      "description": "Custom personas owned by the user."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/UserMemory" },
+      "description": "Saved memory facts owned by the user."
+    },
+    "/users/{userId}/decks/{deckId}": {
+      "schema": { "$ref": "#/entities/StudyDeck" },
+      "description": "Study flashcards and quiz decks owned by the user."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Saved structured study notes owned by the user."
+    },
+    "/users/{userId}/tools/{toolId}": {
+      "schema": { "$ref": "#/entities/CustomTool" },
+      "description": "Custom tools owned by the user."
+    },
+    "/users/{userId}/scheduledTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ScheduledTask" },
+      "description": "AI scheduled tasks and workflows owned by the user."
+    },
+    "/users/{userId}/integrations/{integrationId}": {
+      "schema": { "$ref": "#/entities/IntegrationConnection" },
+      "description": "External service integration connections owned by the user."
+    },
+    "/users/{userId}/executionHistory/{executionId}": {
+      "schema": { "$ref": "#/entities/ExecutionHistoryRecord" },
+      "description": "Execution timeline records for scheduled tasks owned by the user."
+    },
+    "/users/{userId}/taskPermissions/{permissionId}": {
+      "schema": { "$ref": "#/entities/TaskPermissionRecord" },
+      "description": "Permission status records owned by the user."
+    },
+    "/users/{userId}/installedPlugins/{pluginId}": {
+      "schema": { "$ref": "#/entities/InstalledPluginRecord" },
+      "description": "Installed Spark AI plugins and registered tools owned by the user."
+    },
+    "/users/{userId}/pluginExecutionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PluginExecutionLogRecord" },
+      "description": "Execution audit logs for plugin tool calls owned by the user."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PersonalitySettings" },
+      "description": "Per-user Personality settings stored at doc ID 'personality'."
+    },
+    "/users/{userId}/memory_summary/{summaryId}": {
+      "schema": { "$ref": "#/entities/MemorySummary" },
+      "description": "Per-user cached Memory Summary stored at doc ID 'current'."
+    },
+    "/users/{userId}/google_connections/{integrationId}": {
+      "schema": { "$ref": "#/entities/GoogleConnectionStatus" },
+      "description": "Owner-readable, server-written Google OAuth connection status and granted scopes."
+    },
+    "/users/{userId}/private_google_tokens/{integrationId}": {
+      "schema": { "$ref": "#/entities/PrivateGoogleTokenVault" },
+      "description": "Server-only AES-256-GCM encrypted OAuth access/refresh tokens. Denied to all clients."
+    },
+    "/familyInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/FamilyInvite" },
+      "description": "Family link invitations by email or SHA-256 phone hash."
+    },
+    "/families/{linkId}": {
+      "schema": { "$ref": "#/entities/FamilyLink" },
+      "description": "Active or unlinked parent-child supervision relationships."
+    },
+    "/parentalControls/{childUid}": {
+      "schema": { "$ref": "#/entities/ParentalControlsConfig" },
+      "description": "Parent-managed supervision rules for a linked child."
+    },
+    "/familyUsage/{childUid}": {
+      "schema": { "$ref": "#/entities/FamilyUsageSummary" },
+      "description": "Privacy-preserving daily usage minutes for a linked child."
+    }
+  }
+}
+

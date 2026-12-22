@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Spark AI</string>
+    <string name="tile_ask_spark">Ask Spark</string>
+    <string name="shortcut_new_chat">New chat</string>
+    <string name="shortcut_voice">Ask by voice</string>
+    <string name="shortcut_camera">Scan homework</string>
+    <string name="widget_ask_spark">Ask Spark…</string>
+    <string name="accessibility_service_label">Spark Device Control</string>
+    <string name="accessibility_service_description">Lets Spark toggle Quick Settings (Wi-Fi, Bluetooth, Mobile Data, Airplane Mode, Hotspot, Location, Dark Mode, Battery Saver), lock your screen, or take a screenshot strictly when you ask. Never reads, stores, or logs screen content.</string>
+</resources>

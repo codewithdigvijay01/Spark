@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Spark Studio · Console</title>
+<link rel="icon" href="/console/mark.svg">
+<link rel="stylesheet" href="/console/style.css">
+<script src="/console/app.js" defer></script>
+</head>
+<body>
+<main id="gate" class="gate">
+<section class="login">
+<img class="mark" alt="" src="/console/mark.svg">
+<p class="eyebrow">Spark Studio</p>
+<h1>Operator console</h1>
+<p class="muted">Manage your coding agents, private workspaces and API keys.</p>
+<form id="login" autocomplete="off">
+<label>Console access code<input id="code" name="password" type="password" required autocomplete="current-password" placeholder="Enter your operator code"></label>
+<p class="warning" role="alert" id="error"></p>
+<button class="primary wide">Sign in</button>
+</form>
+<p class="fine">Use the private access code from your server. Keep provider keys out of this field.</p>
+</section>
+</main>
+<div id="shell" hidden>
+<aside>
+<div class="brand"><img class="mark" src="/console/mark.svg" alt=""><div>Spark Studio<span>Operator console</span></div>
+<button class="plain mobile" id="mobileOut" aria-label="Sign out"></button></div>
+<nav aria-label="Console" id="nav"></nav>
+<div class="asideFoot">
+<div class="server"><span class="dot" id="connection"></span><div id="health">Connecting</div></div>
+<button class="plain" id="logout">Sign out</button>
+</div>
+</aside>
+<main class="page">
+<header><div><p class="eyebrow" id="crumb">Workspace</p><h1 id="title" tabindex="-1">Overview</h1></div>
+<div class="sync"><div class="fine" id="synced"></div><button class="icon" id="refresh" aria-label="Refresh live data"></button></div>
+</header>
+<div class="notice" role="status" id="notice" hidden></div>
+<p class="notice" id="temporary" hidden>Private preview · This temporary server is separate from the Android app. Use your permanent HTTPS server for live keys and builds.</p>
+<section id="view"></section>
+</main>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle"><h2 id="dialogTitle"></h2><div id="detail"></div>
+<div class="buttons"><button id="dismiss">Close</button><button class="primary" id="confirm">Confirm</button></div></dialog>
+</body>
+</html>

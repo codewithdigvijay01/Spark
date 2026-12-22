@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "tags": {
+    "aurora": [
+      {"title": "Nordic Aurora Glow", "colors": ["#071426", "#0D3B66", "#16C79A", "#5B6CFF", "#9D4EDD"]},
+      {"title": "Arctic Emerald Veil", "colors": ["#061A23", "#0B525B", "#00F5D4", "#3A86FF", "#212F45"]},
+      {"title": "Polar Violet Dusk", "colors": ["#0B0E24", "#240046", "#7B2CBF", "#4CC9F0", "#00BBF9"]},
+      {"title": "Midnight Borealis", "colors": ["#091529", "#1B4332", "#40916C", "#52B788", "#48CAE4"]}
+    ],
+    "mountain": [
+      {"title": "Alpine Mist Ridge", "colors": ["#0F2027", "#203A43", "#2C5364", "#8ECAE6", "#E0F2FE"]},
+      {"title": "Himalayan Dawn", "colors": ["#1D2D44", "#3E5C76", "#748CAB", "#F4A261", "#E76F51"]},
+      {"title": "Glacier Peak Blue", "colors": ["#0B132B", "#1C2541", "#3A506B", "#5BC0BE", "#CAF0F8"]},
+      {"title": "Golden Summit", "colors": ["#1B1B2F", "#4A4E69", "#9A8C98", "#F2CC8F", "#E07A5F"]}
+    ],
+    "ocean": [
+      {"title": "Pacific Deep", "colors": ["#03045E", "#0077B6", "#00B4D8", "#90E0EF", "#CAF0F8"]},
+      {"title": "Coral Lagoon", "colors": ["#023047", "#219EBC", "#8ECAE6", "#2A9D8F", "#E9C46A"]},
+      {"title": "Twilight Tide", "colors": ["#0B132B", "#1C2541", "#006D77", "#83C5BE", "#EDF6F9"]},
+      {"title": "Aegean Horizon", "colors": ["#0A2463", "#1E5AA8", "#3E92CC", "#7BDFF2", "#EFF7F6"]}
+    ],
+    "forest": [
+      {"title": "Emerald Canopy", "colors": ["#081C15", "#1B4332", "#2D6A4F", "#52B788", "#B7E4C7"]},
+      {"title": "Misty Pines", "colors": ["#132A13", "#31572C", "#4F772D", "#90A955", "#ECF39E"]},
+      {"title": "Moss & Rain", "colors": ["#0F2C24", "#1F4E46", "#3A7D6C", "#74C69D", "#D8F3DC"]},
+      {"title": "Bamboo Dawn", "colors": ["#10251C", "#24553B", "#4C956C", "#A3B18A", "#DAD7CD"]}
+    ],
+    "city-night": [
+      {"title": "Tokyo Neon Haze", "colors": ["#0B0C1E", "#1A1B41", "#F72585", "#4CC9F0", "#7209B7"]},
+      {"title": "Manhattan Bokeh", "colors": ["#0D1117", "#1F2937", "#F59E0B", "#3B82F6", "#6366F1"]},
+      {"title": "Cyber Skyline", "colors": ["#090D16", "#1E1B4B", "#06B6D4", "#8B5CF6", "#EC4899"]},
+      {"title": "Mumbai Rain Lights", "colors": ["#0F172A", "#1E293B", "#FB923C", "#38BDF8", "#818CF8"]}
+    ],
+    "desert": [
+      {"title": "Sahara Amber Dunes", "colors": ["#3D1E0C", "#7F4F24", "#C68B59", "#E9C46A", "#F4A261"]},
+      {"title": "Thar Sunset Sand", "colors": ["#2D142C", "#801336", "#C72C41", "#EE4540", "#F7B267"]},
+      {"title": "Warm Terracotta", "colors": ["#4A2511", "#8C4A27", "#D48C70", "#F3D5B5", "#E7BC91"]},
+      {"title": "Ochre Horizon", "colors": ["#2B1D0E", "#6F4E37", "#C19A6B", "#E6CCB2", "#DDB892"]}
+    ],
+    "space": [
+      {"title": "Deep Nebula", "colors": ["#040615", "#131538", "#3B1D60", "#7B2CBF", "#4CC9F0"]},
+      {"title": "Orion Starfield", "colors": ["#050816", "#0F172A", "#1D4ED8", "#9333EA", "#F472B6"]},
+      {"title": "Cosmic Indigo", "colors": ["#030712", "#111827", "#312E81", "#4F46E5", "#38BDF8"]},
+      {"title": "Solar Eclipse", "colors": ["#08080F", "#1A1026", "#7C2D12", "#EA580C", "#FACC15"]}
+    ],
+    "sunset": [
+      {"title": "Apricot Dusk", "colors": ["#2B193D", "#6C3B7E", "#E07A5F", "#F2CC8F", "#F4A261"]},
+      {"title": "Rose Gold Horizon", "colors": ["#1E152A", "#6D2E46", "#A26769", "#D5B9B2", "#ECE2D0"]},
+      {"title": "Monsoon Amber", "colors": ["#1B263B", "#415A77", "#E76F51", "#F4A261", "#E9C46A"]},
+      {"title": "Crimson Sky", "colors": ["#240046", "#9D0208", "#DC2F02", "#F48C06", "#FFBA08"]}
+    ],
+    "flowers": [
+      {"title": "Sakura Petal", "colors": ["#3D1533", "#9E2A5C", "#F472B6", "#FBCFE8", "#FFF1F2"]},
+      {"title": "Lotus Bloom", "colors": ["#1B4332", "#40916C", "#F28482", "#F5CAC3", "#F7EDE2"]},
+      {"title": "Lavender Field", "colors": ["#240046", "#5A189A", "#9D4EDD", "#C77DFF", "#E0AAFF"]},
+      {"title": "Marigold Glow", "colors": ["#3F1D0B", "#B45309", "#F59E0B", "#FCD34D", "#FEF3C7"]}
+    ],
+    "abstract-mesh": [
+      {"title": "Liquid Cobalt Mesh", "colors": ["#0B1220", "#1D4ED8", "#38BDF8", "#818CF8", "#E0F2FE"]},
+      {"title": "Apple Glass Prism", "colors": ["#EBF4FF", "#BFDBFE", "#C4B5FD", "#FBCFE8", "#A5F3FC"]},
+      {"title": "Obsidian Silk", "colors": ["#09090B", "#18181B", "#3B82F6", "#6366F1", "#14B8A6"]},
+      {"title": "Iridescent Pearl", "colors": ["#F8FAFC", "#DBEAFE", "#E0E7FF", "#FCE7F3", "#CCFBF1"]}
+    ],
+    "abstract-light": [
+      {"title": "Morning Frost", "colors": ["#F8FAFC", "#E0F2FE", "#BAE6FD", "#E0E7FF", "#FFFFFF"]},
+      {"title": "Cloud Porcelain", "colors": ["#FAF9F6", "#F1F5F9", "#E2E8F0", "#DBEAFE", "#F5F3FF"]},
+      {"title": "Soft Mint Air", "colors": ["#F0FDF4", "#DCFCE7", "#CCFBF1", "#E0F2FE", "#FFFFFF"]},
+      {"title": "Warm Ivory Silk", "colors": ["#FFFBEB", "#FEF3C7", "#FFE4E6", "#F3E8FF", "#FFFFFF"]}
+    ],
+    "abstract-dark": [
+      {"title": "Carbon Midnight", "colors": ["#06080F", "#0F172A", "#1E293B", "#1D4ED8", "#0F766E"]},
+      {"title": "Graphite Velvet", "colors": ["#0A0A0F", "#181825", "#313244", "#45475A", "#6366F1"]},
+      {"title": "Deep Slate Aura", "colors": ["#090D16", "#111827", "#1E3A8A", "#3730A3", "#0E7490"]},
+      {"title": "Noir Sapphire", "colors": ["#040711", "#0B192C", "#1E3E62", "#3B82F6", "#06B6D4"]}
+    ],
+    "texture-paper": [
+      {"title": "Warm Linen Paper", "colors": ["#F7F3EB", "#EDE4D3", "#E2D4BA", "#FBF8F1", "#D9C7A7"]},
+      {"title": "Editorial Cream", "colors": ["#FAF8F5", "#F2ECE1", "#E6DEC8", "#FFFFFF", "#DDD3BD"]},
+      {"title": "Soft Kraft", "colors": ["#EFE6D8", "#E3D3BC", "#D4BE9E", "#F5EFE6", "#C8AE8A"]},
+      {"title": "Cool Cotton", "colors": ["#F4F6F8", "#E8ECF1", "#DCE2EA", "#FFFFFF", "#CFD8E3"]}
+    ],
+    "gradient-warm": [
+      {"title": "Peach Coral", "colors": ["#FFEDD5", "#FDBA74", "#FB7185", "#F43F5E", "#FFF7ED"]},
+      {"title": "Mango Sunset", "colors": ["#FEF3C7", "#FCD34D", "#FB923C", "#F97316", "#EF4444"]},
+      {"title": "Amber Rose", "colors": ["#FFF1F2", "#FDA4AF", "#F472B6", "#FB923C", "#FDE68A"]},
+      {"title": "Saffron Silk", "colors": ["#FEF9C3", "#FDE047", "#F59E0B", "#EA580C", "#FED7AA"]}
+    ],
+    "gradient-cool": [
+      {"title": "Ice Azure", "colors": ["#ECFEFF", "#A5F3FC", "#38BDF8", "#3B82F6", "#6366F1"]},
+      {"title": "Nordic Teal", "colors": ["#F0FDFA", "#99F6E4", "#2DD4BF", "#0EA5E9", "#2563EB"]},
+      {"title": "Periwinkle Mist", "colors": ["#EEF2FF", "#C7D2FE", "#818CF8", "#60A5FA", "#38BDF8"]},
+      {"title": "Glacier Mint", "colors": ["#ECFDF5", "#6EE7B7", "#22D3EE", "#3B82F6", "#DBEAFE"]}
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "spark-studio",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.10"
+  },
+  "scripts": {
+    "start": "node src/main.mjs api",
+    "worker": "node src/main.mjs worker",
+    "doctor": "node ops/doctor.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --run test"
+  },
+  "dependencies": {
+    "diff": "^8.0.3",
+    "fflate": "^0.8.2",
+    "firebase-admin": "^14.7.0",
+    "pngjs": "^7.0.0"
+  }
+}

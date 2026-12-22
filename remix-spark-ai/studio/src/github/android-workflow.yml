@@ -1,0 +1,122 @@
+name: Spark Android
+run-name: Spark APK ${{ inputs.request_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        required: true
+        type: string
+      source_sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: spark-${{ github.repository_id }}-${{ inputs.request_id }}
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.sha == inputs.source_sha && startsWith(github.ref, 'refs/heads/spark/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    steps:
+      - name: Prepare a trusted Android toolchain
+        shell: bash
+        env:
+          STARTER: '@@STARTER@@'
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_SDK_ROOT"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          if [ ! -d "$ANDROID_SDK_ROOT/platforms/android-36.1" ] || [ ! -x "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" ]; then
+            "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36.1" "build-tools;36.0.0"
+          fi
+          curl -fsSL --retry 2 --max-time 150 -o gradle.zip https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
+          echo 'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06  gradle.zip' | sha256sum --check -
+          unzip -q gradle.zip
+          mkdir -p warm cache
+          cd warm
+          python3 - <<'PY'
+          import os, base64, json, pathlib
+          for name, text in json.loads(base64.b64decode(os.environ['STARTER'])).items():
+              p = pathlib.Path(name)
+              assert not p.is_absolute() and '..' not in p.parts
+              p.parent.mkdir(exist_ok=True,parents=True)
+              p.write_text(text)
+          PY
+          export GRADLE_USER_HOME="$RUNNER_TEMP/cache"
+          "$RUNNER_TEMP/gradle-9.3.1/bin/gradle" --no-daemon --max-workers=2 --console=plain -Pandroid.useAndroidX=true -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs=-Xmx2200m :app:assembleDebug :app:testDebugUnitTest
+          docker pull eclipse-temurin:21-jdk-noble@sha256:06f327270060467879f070294ecf79e41423a181d275cebc5d8c8b9dcf3f2cde
+      - name: Check out the approved revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: false
+          lfs: false
+          fetch-depth: 1
+      - name: Compile, test and inspect the debug APK offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/source"
+          git archive --format=tar HEAD | tar -xf - -C "$RUNNER_TEMP/source"
+          mkdir -p "$RUNNER_TEMP/output"
+          # Repository logs must never be interpreted as Actions commands.
+          marker="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::stop-commands::$marker"
+          trap 'echo "::$marker::"' EXIT
+          timeout 16m docker run --rm --pull=never --network=none --read-only \
+            --user="$(id -u):$(id -g)" --cap-drop=ALL --security-opt no-new-privileges \
+            --memory=4900m --memory-swap=4900m --cpus=2 --pids-limit=400 \
+            --ulimit nofile=4096:4096 --ulimit fsize=150000000:150000000 --log-driver=none \
+            --tmpfs "/work:rw,nodev,nosuid,size=2700m,uid=$(id -u),gid=$(id -g)" \
+            --tmpfs "/tmp:rw,nodev,nosuid,size=300m,uid=$(id -u),gid=$(id -g)" \
+            -v "$RUNNER_TEMP/source:/src:ro" -v "$ANDROID_SDK_ROOT:/sdk:ro" \
+            -v "$RUNNER_TEMP/gradle-9.3.1:/gradle:ro" -v "$RUNNER_TEMP/cache/caches/modules-2:/modules:ro" \
+            -e HOME=/work/home -e ANDROID_USER_HOME=/work/home/.android -e JAVA_TOOL_OPTIONS=-Duser.home=/work/home \
+            -e ANDROID_HOME=/sdk -e ANDROID_SDK_ROOT=/sdk -e GRADLE_USER_HOME=/work/gradle \
+            --entrypoint /bin/bash eclipse-temurin:21-jdk-noble@sha256:06f327270060467879f070294ecf79e41423a181d275cebc5d8c8b9dcf3f2cde -ec '
+              set -euo pipefail
+              mkdir -p /work/project /work/home /work/gradle/caches/modules-2
+              cp -R /modules/. /work/gradle/caches/modules-2/
+              cp -R /src/. /work/project/
+              cd /work/project
+              /gradle/bin/gradle --offline --no-daemon --max-workers=2 --console=plain -Pandroid.useAndroidX=true -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs=-Xmx2200m :app:assembleDebug :app:testDebugUnitTest >&2
+              apk=app/build/outputs/apk/debug/app-debug.apk
+              test -f "$apk"
+              test "$(realpath "$apk")" = "/work/project/$apk"
+              test "$(stat --format=%s "$apk")" -le 113246208
+              /sdk/build-tools/36.0.0/apksigner verify --verbose "$apk" >&2
+              /sdk/build-tools/36.0.0/zipalign -c 4 "$apk" >&2
+              cat "$apk"
+            ' | head -c 113246209 > "$RUNNER_TEMP/output/spark-debug.apk"
+          test -s "$RUNNER_TEMP/output/spark-debug.apk"
+          test "$(stat --format=%s "$RUNNER_TEMP/output/spark-debug.apk")" -le 113246208
+      - name: Verify the exported APK in a fresh container
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::stop-commands::$marker"
+          trap 'echo "::$marker::"' EXIT
+          timeout 2m docker run --rm --pull=never --network=none --read-only \
+            --user="$(id -u):$(id -g)" --cap-drop=ALL --security-opt no-new-privileges \
+            --memory=1100m --memory-swap=1100m --cpus=1 --pids-limit=100 \
+            --tmpfs /tmp:rw,nodev,nosuid,size=100m --log-driver=none \
+            -v "$RUNNER_TEMP/output:/artifacts:ro" -v "$ANDROID_SDK_ROOT:/sdk:ro" \
+            --entrypoint /bin/bash eclipse-temurin:21-jdk-noble@sha256:06f327270060467879f070294ecf79e41423a181d275cebc5d8c8b9dcf3f2cde -ec '
+              /sdk/build-tools/36.0.0/apksigner verify --verbose /artifacts/spark-debug.apk
+              /sdk/build-tools/36.0.0/zipalign -c 4 /artifacts/spark-debug.apk
+            '
+      - name: Retain the verified debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: spark-apk-${{ inputs.request_id }}
+          path: ${{ runner.temp }}/output/spark-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

@@ -1,0 +1,8 @@
+{
+  "name": "Spark AI",
+  "description": "Dark futuristic glass UI assistant powered by Gemini intelligence, voice transcription, media analysis, and image generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

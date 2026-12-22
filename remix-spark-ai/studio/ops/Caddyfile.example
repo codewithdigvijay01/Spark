@@ -1,0 +1,27 @@
+# Replace the domain with the same operator-controlled host used by the mobile client.
+# This configuration deliberately omits request logging. Apply ingress rate and
+# connection limits at the hosting edge before enabling public access.
+studio.example.org {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	request_body {
+		max_size 9MB
+	}
+	@studio path /health /ready /console /console/* /v1/*
+	handle @studio {
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 155s
+				read_timeout 180s
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

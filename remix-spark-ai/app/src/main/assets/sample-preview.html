@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{PROJECT_TITLE}}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', 'Segoe UI', Roboto, sans-serif;
+      background: #FFFFFF;
+      color: #0B0B0F;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .page-shell {
+      min-height: 100vh;
+      padding-bottom: 112px;
+    }
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid #E8EAF0;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, {{PRIMARY_HEX}}, {{SECONDARY_HEX}});
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+    }
+    .pill-btn {
+      background: linear-gradient(135deg, {{PRIMARY_HEX}}, {{SECONDARY_HEX}});
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.20);
+    }
+    .hero {
+      padding: 40px 20px 28px;
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #EFF6FF;
+      border: 1px solid #DBEAFE;
+      color: #2563EB;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.8px;
+      margin-bottom: 10px;
+      color: #0B0B0F;
+      line-height: 1.18;
+    }
+    p.sub {
+      color: #6B7280;
+      font-size: 15px;
+      max-width: 520px;
+      margin: 0 auto 22px;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .secondary-btn {
+      background: #F5F6F8;
+      color: #0B0B0F;
+      border: 1px solid #E8EAF0;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      max-width: 760px;
+      margin: 12px auto 0;
+      padding: 0 20px;
+    }
+    .card {
+      background: #F5F6F8;
+      border: 1px solid #E8EAF0;
+      border-radius: 20px;
+      padding: 18px;
+    }
+    .card-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #6B7280;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .card-val {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 6px;
+      color: #0B0B0F;
+    }
+    .card-delta {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #16A34A;
+      background: #DCFCE7;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .section-box {
+      max-width: 760px;
+      margin: 18px auto 0;
+      padding: 0 20px;
+    }
+    .panel {
+      background: #FFFFFF;
+      border: 1px solid #E8EAF0;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(11, 11, 15, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .diag-card {
+      max-width: 760px;
+      margin: 22px auto 0;
+      padding: 0 20px;
+    }
+    .diag-inner {
+      background: #F8FAFC;
+      border: 1px dashed #CBD5E1;
+      border-radius: 22px;
+      padding: 18px;
+    }
+    .diag-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .diag-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #334155;
+    }
+    .diag-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: {{DIAG_BADGE_BG}};
+      color: {{DIAG_BADGE_FG}};
+    }
+    .diag-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .diag-btn {
+      background: #FFFFFF;
+      color: #0F172A;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    .diag-btn:active {
+      transform: scale(0.97);
+    }
+    .diag-btn.danger {
+      border-color: #FECACA;
+      background: #FEF2F2;
+      color: #DC2626;
+    }
+    .diag-btn.warn {
+      border-color: #FDE68A;
+      background: #FFFBEB;
+      color: #D97706;
+    }
+    .footer {
+      max-width: 760px;
+      margin: 28px auto 0;
+      padding: 16px 20px;
+      text-align: center;
+      color: #9CA3AF;
+      font-size: 12px;
+      border-top: 1px solid #F1F5F9;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-content" class="page-shell">
+    <header class="nav" data-spark-source="src/components/Navbar.tsx:18">
+      <div class="brand" data-spark-source="src/components/Navbar.tsx:24">
+        <span class="logo">S</span>
+        <span id="brandTitle">{{PROJECT_TITLE}}</span>
+      </div>
+      <button
+        class="pill-btn"
+        data-spark-source="src/components/Navbar.tsx:39"
+        onclick="incrementClicks()"
+      >
+        Live Counter: <span id="clickCount">128</span>
+      </button>
+    </header>
+
+    <section class="hero" data-spark-source="src/components/Hero.tsx:28">
+      <div class="badge" data-spark-source="src/components/Hero.tsx:31">
+        <span class="dot"></span> {{HERO_BADGE}}
+      </div>
+      <h1 id="heroHeading" data-spark-source="src/components/Hero.tsx:34">{{HERO_HEADING}}</h1>
+      <p class="sub" id="heroSub" data-spark-source="src/components/Hero.tsx:38">
+        {{HERO_SUBTITLE}}
+      </p>
+      <div class="actions" data-spark-source="src/components/Hero.tsx:44">
+        <button class="pill-btn" data-spark-source="src/components/Hero.tsx:46" onclick="toggleThemeAccent()">
+          Switch Plan Tier
+        </button>
+        <a
+          class="secondary-btn"
+          data-spark-source="src/components/Hero.tsx:51"
+          href="https://react.dev"
+          target="_blank"
+          rel="noopener"
+        >
+          External React Docs ↗
+        </a>
+      </div>
+    </section>
+
+    <section class="grid" data-spark-source="src/components/Features.tsx:22">
+      <div class="card" data-spark-source="src/components/Features.tsx:26">
+        <div class="card-label">Active Sessions</div>
+        <div class="card-val" id="metricSessions">24,890</div>
+        <span class="card-delta">+18.4% this week</span>
+      </div>
+      <div class="card" data-spark-source="src/components/Features.tsx:34">
+        <div class="card-label">Conversion</div>
+        <div class="card-val">4.92%</div>
+        <span class="card-delta">+1.2% lift</span>
+      </div>
+      <div class="card" data-spark-source="src/components/Features.tsx:42">
+        <div class="card-label">Edge Latency</div>
+        <div class="card-val">38ms</div>
+        <span class="card-delta">99.98% uptime</span>
+      </div>
+    </section>
+
+    <section class="section-box" data-spark-source="src/components/PricingGrid.tsx:52">
+      <div class="panel">
+        <div>
+          <div style="font-weight:700;font-size:15px;" id="tierHeading" data-spark-source="src/components/PricingGrid.tsx:58">
+            Annual Pro Workspace — $24/mo
+          </div>
+          <div style="color:#6B7280;font-size:13px;margin-top:2px;" data-spark-source="src/components/PricingGrid.tsx:62">
+            Includes TypeScript strict mode, Tailwind JIT, and live error telemetry.
+          </div>
+        </div>
+        <button
+          class="secondary-btn"
+          data-spark-source="src/components/PricingGrid.tsx:68"
+          onclick="toggleThemeAccent()"
+        >
+          Toggle Billing
+        </button>
+      </div>
+    </section>
+
+    <!-- PART K: Fake Mode Diagnostics Sandbox with 3 test buttons -->
+    <section class="diag-card" data-spark-source="src/components/DiagnosticsSandbox.tsx:16">
+      <div class="diag-inner">
+        <div class="diag-header">
+          <span class="diag-title">Spark Preview Agent · Test Controls</span>
+          <span class="diag-status" id="diagStatusBadge">{{DIAG_STATUS_TEXT}}</span>
+        </div>
+        <p style="font-size:12.5px;color:#64748B;">
+          Trigger a live issue below to test automatic error detection, the Error Center banner, Console drawer, and Auto-Fix verification loop.
+        </p>
+        <div class="diag-btn-row">
+          <button
+            id="btnThrowRuntimeError"
+            class="diag-btn danger"
+            data-spark-source="src/components/Hero.tsx:42"
+            onclick="triggerRuntimeError()"
+          >
+            Throw runtime error
+          </button>
+          <button
+            id="btnBreakNetwork"
+            class="diag-btn warn"
+            data-spark-source="src/components/PricingGrid.tsx:74"
+            onclick="triggerBrokenNetworkCall()"
+          >
+            Break network call
+          </button>
+          <button
+            id="btnBlankPage"
+            class="diag-btn"
+            data-spark-source="src/App.tsx:18"
+            onclick="triggerBlankPage()"
+          >
+            Blank page
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer" data-spark-source="src/components/Footer.tsx:14">
+      Built with Spark Builder · React 18 + TypeScript 5
+    </footer>
+  </div>
+
+  <script>
+    var count = 128;
+    var annual = true;
+    var isHealedBuild = {{IS_HEALED_BUILD}};
+
+    function incrementClicks() {
+      count += 1;
+      var el = document.getElementById('clickCount');
+      if (el) el.textContent = count;
+      var m = document.getElementById('metricSessions');
+      if (m) m.textContent = (24890 + (count - 128) * 7).toLocaleString();
+      console.log('[Hero.tsx:39] Incremented live counter to ' + count);
+    }
+
+    function toggleThemeAccent() {
+      annual = !annual;
+      var th = document.getElementById('tierHeading');
+      if (th) {
+        th.textContent = annual
+          ? 'Annual Pro Workspace — $24/mo'
+          : 'Monthly Pro Workspace — $29/mo';
+      }
+      console.info('[PricingGrid.tsx:68] Switched billing mode: ' + (annual ? 'Annual' : 'Monthly'));
+    }
+
+    function triggerRuntimeError() {
+      var err = new TypeError("Cannot read properties of undefined (reading 'metrics')");
+      err.stack =
+        "TypeError: Cannot read properties of undefined (reading 'metrics')\n" +
+        "    at Hero (/src/components/Hero.tsx:42:13)\n" +
+        "    at renderWithHooks (/node_modules/react-dom/cjs/react-dom.development.js:16305:18)";
+      console.error("Uncaught TypeError in /src/components/Hero.tsx:42:13 — metrics prop is undefined");
+      setTimeout(function () {
+        throw err;
+      }, 10);
+    }
+
+    function triggerBrokenNetworkCall() {
+      console.warn('[PricingGrid.tsx:74] Fetching /api/metrics from preview host...');
+      fetch('https://preview.sparkbuilder.local/api/metrics?broken=1', {
+        method: 'GET'
+      })
+        .then(function (res) {
+          if (!res.ok) {
+            var netErr = new Error('GET /api/metrics failed with HTTP ' + res.status + ' at /src/components/PricingGrid.tsx:74:9');
+            netErr.stack = 'Error: GET /api/metrics returned 500\n    at fetchMetrics (/src/components/PricingGrid.tsx:74:9)';
+            throw netErr;
+          }
+        })
+        .catch(function (err) {
+          console.error('[PricingGrid.tsx:74] Network request failed: ' + (err && err.message ? err.message : err));
+        });
+    }
+
+    function triggerBlankPage() {
+      console.error('[App.tsx:18] Root render tree unmounted unexpectedly (blank page)');
+      document.body.innerHTML = '<div id="root"></div>';
+      if (typeof window.__sparkRunHealthCheck === 'function') {
+        setTimeout(function () {
+          window.__sparkRunHealthCheck();
+        }, 120);
+      }
+    }
+  </script>
+</body>
+</html>

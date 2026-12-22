@@ -1,0 +1,32 @@
+[Unit]
+Description=Spark Studio isolated task worker
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/spark-private/state
+
+[Service]
+Type=simple
+User=spark
+Group=spark
+WorkingDirectory=/srv/spark/studio
+EnvironmentFile=/srv/spark-private/worker.env
+ExecStartPre=/usr/bin/node ops/doctor.mjs worker
+ExecStart=/usr/bin/node src/main.mjs worker
+Restart=on-failure
+RestartSec=12
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=/srv/spark-private/state
+InaccessiblePaths=/srv/spark-private/console /srv/spark-private/api.env
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

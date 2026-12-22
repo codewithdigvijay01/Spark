@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Spark AI</string>
+    <string name="tile_ask_spark">Spark से पूछें</string>
+    <string name="shortcut_new_chat">नई चैट</string>
+    <string name="shortcut_voice">आवाज़ से पूछें</string>
+    <string name="shortcut_camera">होमवर्क स्कैन करें</string>
+    <string name="widget_ask_spark">Spark से पूछें…</string>
+    <string name="accessibility_service_label">Spark डिवाइस नियंत्रण</string>
+    <string name="accessibility_service_description">जब आप कहें तभी Spark को त्वरित सेटिंग्स (वाई-फ़ाई, ब्लूटूथ, मोबाइल डेटा, एयरप्लेन मोड, हॉटस्पॉट, लोकेशन, डार्क मोड, बैटरी सेवर) बदलने, स्क्रीन लॉक करने या स्क्रीनशॉट लेने की अनुमति देता है। स्क्रीन की सामग्री कभी पढ़ी, सहेजी या लॉग नहीं की जाती।</string>
+</resources>

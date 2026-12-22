@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.aistudio.applet.eshvtv",
+      "sha256_cert_fingerprints": [
+        "DE:52:B0:EE:3D:31:7F:62:ED:B6:0F:56:DB:F6:76:42:0C:7B:0B:AF:B1:B2:01:C8:19:29:3C:02:92:37:5A:B7"
+      ]
+    }
+  }
+]

@@ -1,0 +1,1640 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Owner policy and membership are set by trusted Firebase operators only.
+    // Personal navigation order has no bearing on these access checks.
+    function sparkIds() {
+      return ['chat','projects','code','hub','settings','schedule','plugins','customize','images','research','share'];
+    }
+
+    function validPins(items, allowed) {
+      return items is list && items.size() >= 1 && items.size() <= 5
+        && items.toSet().size() == items.size() && items.hasOnly(allowed);
+    }
+
+    function ownerPolicy() {
+      let path = /databases/$(database)/documents/spark_config/navigation;
+      return exists(path) ? get(path).data :
+        {'schema': 1, 'revision': 0, 'available': sparkIds(), 'defaults': ['chat','projects','code','hub'], 'audiences': {}};
+    }
+
+    function ownerMembership(userId) {
+      let path = /databases/$(database)/documents/spark_access/$(userId);
+      return exists(path) ? get(path).data : {'schema': 1, 'cohort': 'public', 'denied': []};
+    }
+
+    function featureEnabled(userId, id) {
+      let p = ownerPolicy();
+      let a = ownerMembership(userId);
+      return p.schema == 1 && p.revision is int && p.revision >= 0 && p.revision <= 9007199254740991
+        && p.available is list && p.available.hasAll(['chat','hub','settings',id])
+        && p.available.hasOnly(sparkIds()) && p.available.toSet().size() == p.available.size()
+        && validPins(p.defaults, p.available)
+        && p.audiences is map && p.audiences.keys().hasOnly(sparkIds())
+        && !p.audiences.keys().hasAny(['chat','hub','settings'])
+        && a.schema == 1 && a.cohort is string && a.cohort.matches('^[a-z0-9_-]{1,40}$')
+        && a.denied is list && a.denied.hasOnly(sparkIds()) && a.denied.size() == a.denied.toSet().size()
+        && !a.denied.hasAny(['chat','hub','settings',id])
+        && (!(id in p.audiences) || (p.audiences[id] is list && p.audiences[id].size() <= 32
+          && p.audiences[id].toSet().size() == p.audiences[id].size()
+          && a.cohort in p.audiences[id]));
+    }
+
+    match /spark_config/navigation {
+      allow get: if isAuthenticated();
+      allow write, list: if false;
+    }
+    match /spark_access/{userId} {
+      allow get: if isOwner(userId);
+      allow write, list: if false;
+    }
+
+    match /users/{userId}/preferences/navigation {
+      allow get, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && hasOnlyAllowedFields(['schema','tabs','updatedAt'])
+        && request.resource.data.schema == 1
+        && validPins(request.resource.data.tabs, sparkIds())
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'email',
+          'displayName',
+          'photoUrl',
+          'exploreLaunchNotify',
+          'notifyBuildWithSpark',
+          'notifyWriteBook',
+          'defaultPersonaId',
+          'customKnowAboutYou',
+          'customHowToRespond',
+          'memoryPaused',
+          'ageGroup',
+          'ageSource',
+          'ageVerifiedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.email is string
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1024))
+        && (!('exploreLaunchNotify' in data) || data.exploreLaunchNotify is bool)
+        && (!('notifyBuildWithSpark' in data) || data.notifyBuildWithSpark is bool)
+        && (!('notifyWriteBook' in data) || data.notifyWriteBook is bool)
+        && (!('defaultPersonaId' in data) || (data.defaultPersonaId is string && data.defaultPersonaId.size() <= 100))
+        && (!('customKnowAboutYou' in data) || (data.customKnowAboutYou is string && data.customKnowAboutYou.size() <= 400))
+        && (!('customHowToRespond' in data) || (data.customHowToRespond is string && data.customHowToRespond.size() <= 400))
+        && (!('memoryPaused' in data) || data.memoryPaused is bool)
+        && (!('ageGroup' in data) || (
+          data.ageGroup == 'child_under_13' ||
+          data.ageGroup == 'teen_13_17' ||
+          data.ageGroup == 'adult_18_plus'
+        ))
+        && (!('ageSource' in data) || (data.ageSource == 'google' || data.ageSource == 'self'))
+        && (!('ageVerifiedAt' in data) || (data.ageVerifiedAt is int && data.ageVerifiedAt >= 0))
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidUserPersonalizationOnly(data) {
+      return hasOnlyAllowedFields([
+          'defaultPersonaId',
+          'customKnowAboutYou',
+          'customHowToRespond',
+          'memoryPaused'
+        ])
+        && (!('defaultPersonaId' in data) || (data.defaultPersonaId is string && data.defaultPersonaId.size() <= 100))
+        && (!('customKnowAboutYou' in data) || (data.customKnowAboutYou is string && data.customKnowAboutYou.size() <= 400))
+        && (!('customHowToRespond' in data) || (data.customHowToRespond is string && data.customHowToRespond.size() <= 400))
+        && (!('memoryPaused' in data) || data.memoryPaused is bool);
+    }
+
+    function isValidPersonalitySettings(data, userId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'styleTone',
+          'warmth',
+          'enthusiasm',
+          'headersAndLists',
+          'emoji',
+          'customInstructions',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.styleTone is string
+        && (
+          data.styleTone == 'Default' ||
+          data.styleTone == 'Professional' ||
+          data.styleTone == 'Friendly' ||
+          data.styleTone == 'Candid' ||
+          data.styleTone == 'Efficient'
+        )
+        && data.warmth is int && data.warmth >= 0 && data.warmth <= 2
+        && data.enthusiasm is int && data.enthusiasm >= 0 && data.enthusiasm <= 2
+        && data.headersAndLists is int && data.headersAndLists >= 0 && data.headersAndLists <= 2
+        && data.emoji is int && data.emoji >= 0 && data.emoji <= 2
+        && (!('customInstructions' in data) || (data.customInstructions is string && data.customInstructions.size() <= 1500))
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidVoiceSettings(data, userId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'voiceId',
+          'tone',
+          'language',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.voiceId is string
+        && (data.voiceId == 'Orus' || data.voiceId == 'Sulafat')
+        && data.tone is string
+        && (data.tone == 'calm' || data.tone == 'friendly' || data.tone == 'energetic')
+        && data.language is string
+        && data.language.size() >= 1
+        && data.language.size() <= 24
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidSparkMode(data, userId, modeId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'name',
+          'subtitle',
+          'iconName',
+          'colorHex',
+          'isStarter',
+          'styleTone',
+          'warmth',
+          'enthusiasm',
+          'headersAndLists',
+          'emoji',
+          'customInstructions',
+          'voiceId',
+          'voiceTone',
+          'dndEnabled',
+          'volumePercent',
+          'brightnessPercent',
+          'torchEnabled',
+          'openAppName',
+          'timerMinutes',
+          'openAlarm',
+          'workspaceContextEnabled',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == modeId
+        && data.userId is string
+        && data.userId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 160))
+        && (!('iconName' in data) || (data.iconName is string && data.iconName.size() <= 40))
+        && (!('colorHex' in data) || (data.colorHex is string && data.colorHex.size() <= 20))
+        && (!('isStarter' in data) || data.isStarter is bool)
+        && data.styleTone is string
+        && (
+          data.styleTone == 'Default' ||
+          data.styleTone == 'Professional' ||
+          data.styleTone == 'Friendly' ||
+          data.styleTone == 'Candid' ||
+          data.styleTone == 'Efficient'
+        )
+        && data.warmth is int && data.warmth >= 0 && data.warmth <= 2
+        && data.enthusiasm is int && data.enthusiasm >= 0 && data.enthusiasm <= 2
+        && data.headersAndLists is int && data.headersAndLists >= 0 && data.headersAndLists <= 2
+        && data.emoji is int && data.emoji >= 0 && data.emoji <= 2
+        && (!('customInstructions' in data) || (data.customInstructions is string && data.customInstructions.size() <= 1500))
+        && (!('voiceId' in data) || (data.voiceId is string && data.voiceId.size() <= 30))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 30))
+        && (!('dndEnabled' in data) || data.dndEnabled == null || data.dndEnabled is bool)
+        && (!('volumePercent' in data) || data.volumePercent == null || (data.volumePercent is int && data.volumePercent >= 0 && data.volumePercent <= 100))
+        && (!('brightnessPercent' in data) || data.brightnessPercent == null || (data.brightnessPercent is int && data.brightnessPercent >= 0 && data.brightnessPercent <= 100))
+        && (!('torchEnabled' in data) || data.torchEnabled == null || data.torchEnabled is bool)
+        && (!('openAppName' in data) || (data.openAppName is string && data.openAppName.size() <= 80))
+        && (!('timerMinutes' in data) || data.timerMinutes == null || (data.timerMinutes is int && data.timerMinutes >= 0 && data.timerMinutes <= 720))
+        && (!('openAlarm' in data) || data.openAlarm is bool)
+        && (!('workspaceContextEnabled' in data) || data.workspaceContextEnabled is bool)
+        && (!('updatedAt' in data) || data.updatedAt is int || data.updatedAt is timestamp);
+    }
+
+    function isValidMemorySummary(data, userId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'overview',
+          'sectionsJson',
+          'dominantLanguage',
+          'memoryCountAtGeneration',
+          'generatedAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.overview is string
+        && data.overview.size() <= 2000
+        && data.sectionsJson is string
+        && data.sectionsJson.size() <= 15000
+        && (!('dominantLanguage' in data) || (data.dominantLanguage is string && data.dominantLanguage.size() <= 60))
+        && data.memoryCountAtGeneration is int
+        && data.memoryCountAtGeneration >= 0
+        && data.generatedAt is int
+        && data.updatedAt is int;
+    }
+
+    // Device-owned metadata only. Server-side approval records use a different
+    // ID space, and these mirrors are never authorization for external actions.
+    function canSyncPrivateMetadata(userId) {
+      return isOwner(userId) && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function validAutomation(data, automationId) {
+      let keys = [
+        'id', 'name', 'description', 'triggerType', 'triggerSummary', 'triggerHour', 'triggerMinute',
+        'conditionSummary', 'aiProcessingPrompt', 'actionType', 'requiredPluginIds', 'isActive',
+        'lastRunAtMillis', 'lastRunStatus', 'updatedAt'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys)
+        && data.id == automationId && automationId.matches('auto_[a-zA-Z0-9_-]{1,90}')
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.description is string && data.description.size() <= 5000
+        && data.triggerSummary is string && data.triggerSummary.size() <= 1000
+        && data.conditionSummary is string && data.conditionSummary.size() <= 2000
+        && data.aiProcessingPrompt is string && data.aiProcessingPrompt.size() <= 12000
+        && data.triggerHour is int && data.triggerHour >= 0 && data.triggerHour < 24
+        && data.triggerMinute is int && data.triggerMinute >= 0 && data.triggerMinute < 60
+        && data.triggerType in ['MANUAL','DAILY_SCHEDULE','WEEKLY_SCHEDULE','GMAIL_UNREAD_CHECK','CALENDAR_AGENDA_CHECK']
+        && data.actionType in ['AI_SUMMARY_NOTIFICATION','PREPARE_GMAIL_DRAFT','SEND_GMAIL_WITH_APPROVAL',
+          'CREATE_CALENDAR_EVENT_WITH_APPROVAL','GENERATE_PROJECT_REPORT','CREATE_LOCAL_REMINDER']
+        && data.requiredPluginIds is list && data.requiredPluginIds.size() <= 20
+        && data.isActive is bool && data.lastRunAtMillis is int && data.lastRunAtMillis >= 0
+        && data.lastRunStatus in ['', 'COMPLETED', 'AWAITING_APPROVAL', 'RECONNECT_REQUIRED', 'FAILED']
+        && data.updatedAt is int && data.updatedAt >= 0;
+    }
+
+    function validApprovalMirror(data, approvalId) {
+      let keys = [
+        'id', 'sourceKind', 'sourceId', 'sourceTitle', 'actionType', 'proposedActionTitle',
+        'connectedService', 'targetSummary', 'expectedOutcome', 'status', 'createdAtMillis',
+        'decidedAtMillis', 'resultSummary'
+      ];
+      return data.keys().hasAll(keys) && data.keys().hasOnly(keys)
+        && data.id == approvalId && approvalId.matches('apr_[a-zA-Z0-9_-]{1,90}')
+        && data.sourceKind is string && data.sourceKind.size() <= 100
+        && data.sourceId is string && data.sourceId.size() <= 200
+        && data.sourceTitle is string && data.sourceTitle.size() <= 500
+        && data.proposedActionTitle is string && data.proposedActionTitle.size() <= 500
+        && data.connectedService is string && data.connectedService.size() <= 200
+        && data.targetSummary is string && data.targetSummary.size() <= 2000
+        && data.expectedOutcome is string && data.expectedOutcome.size() <= 2000
+        && data.resultSummary is string && data.resultSummary.size() <= 400
+        && data.actionType in ['SEND_EMAIL','CREATE_OR_MODIFY_CALENDAR_EVENT','DELETE_CONNECTED_DATA',
+          'PUBLISH_EXTERNAL_CONTENT','EXTERNAL_MESSAGE']
+        && data.status in ['PENDING','APPROVED','REJECTED','EXECUTED','EXECUTION_FAILED']
+        && data.createdAtMillis is int && data.createdAtMillis > 0
+        && data.decidedAtMillis is int && data.decidedAtMillis >= 0;
+    }
+
+    function isValidChatSession(data, userId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'title',
+          'lastMessagePreview',
+          'messageCount',
+          'selectedToolId',
+          'selectedToolLabel',
+          'source',
+          'usedWeb',
+          'category',
+          'pinned',
+          'personaId',
+          'dontUseMemory',
+          'examMode',
+          'deleted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.lastMessagePreview is string
+        && data.lastMessagePreview.size() <= 500
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 10000
+        && (!('selectedToolId' in data) || (data.selectedToolId is string && data.selectedToolId.size() <= 100))
+        && (!('selectedToolLabel' in data) || (data.selectedToolLabel is string && data.selectedToolLabel.size() <= 100))
+        && (!('source' in data) || (data.source is string && (data.source == 'chat' || data.source == 'quick' || data.source == 'tool' || data.source == 'live')))
+        && (!('usedWeb' in data) || data.usedWeb is bool)
+        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('personaId' in data) || (data.personaId is string && data.personaId.size() <= 100))
+        && (!('dontUseMemory' in data) || data.dontUseMemory is bool)
+        && (!('examMode' in data) || data.examMode is bool)
+        && (!('deleted' in data) || data.deleted is bool)
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId, sessionId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'sessionId',
+          'role',
+          'text',
+          'usedWebSearch',
+          'webSearchQueries',
+          'messageType',
+          'rating',
+          'dislikeReason',
+          'linkedChatId',
+          'linkedMessageId',
+          'linkedChatTitle',
+          'createdAtClient',
+          'status',
+          'attachmentsMeta',
+          'variants',
+          'usedMemoryIdsJson',
+          'createdAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && data.role is string
+        && (data.role == 'user' || data.role == 'model')
+        && data.text is string
+        && data.text.size() <= 100000
+        && data.usedWebSearch is bool
+        && (!('webSearchQueries' in data) || (data.webSearchQueries is list && data.webSearchQueries.size() <= 20))
+        && (!('messageType' in data) || (data.messageType is string && data.messageType.size() <= 40))
+        && (!('rating' in data) || (data.rating is string && data.rating.size() <= 20))
+        && (!('dislikeReason' in data) || (data.dislikeReason is string && data.dislikeReason.size() <= 200))
+        && (!('linkedChatId' in data) || (data.linkedChatId is string && data.linkedChatId.size() <= 120))
+        && (!('linkedMessageId' in data) || (data.linkedMessageId is string && data.linkedMessageId.size() <= 120))
+        && (!('linkedChatTitle' in data) || (data.linkedChatTitle is string && data.linkedChatTitle.size() <= 200))
+        && (!('createdAtClient' in data) || data.createdAtClient is int)
+        && (!('status' in data) || (data.status is string && data.status.size() <= 30))
+        && (!('attachmentsMeta' in data) || (data.attachmentsMeta is string && data.attachmentsMeta.size() <= 20000))
+        && (!('variants' in data) || (data.variants is string && data.variants.size() <= 20000))
+        && (!('usedMemoryIdsJson' in data) || (data.usedMemoryIdsJson is string && data.usedMemoryIdsJson.size() <= 5000))
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time;
+    }
+
+    function isValidPersona(data, userId, personaId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'name',
+          'iconName',
+          'instruction',
+          'toneChips',
+          'languagePreference',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == personaId
+        && data.userId is string
+        && data.userId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && (!('iconName' in data) || (data.iconName is string && data.iconName.size() <= 30))
+        && data.instruction is string
+        && data.instruction.size() >= 1
+        && data.instruction.size() <= 600
+        && (!('toneChips' in data) || (data.toneChips is list && data.toneChips.size() <= 5))
+        && (!('languagePreference' in data) || (data.languagePreference is string && data.languagePreference.size() <= 30))
+        && (!('createdAt' in data) || data.createdAt is int)
+        && (!('updatedAt' in data) || data.updatedAt is int);
+    }
+
+    function isValidMemory(data, userId, memoryId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'content',
+          'category',
+          'createdAt',
+          'sourceChatId',
+          'sourceChatTitle',
+          'isActive'
+        ])
+        && data.id is string
+        && data.id == memoryId
+        && data.userId is string
+        && data.userId == userId
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 300
+        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && data.createdAt is int
+        && (!('sourceChatId' in data) || (data.sourceChatId is string && data.sourceChatId.size() <= 120))
+        && (!('sourceChatTitle' in data) || (data.sourceChatTitle is string && data.sourceChatTitle.size() <= 120))
+        && (!('isActive' in data) || data.isActive is bool);
+    }
+
+    function isValidStudyDeck(data, userId, deckId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'title',
+          'deckType',
+          'difficulty',
+          'language',
+          'itemsJson',
+          'createdAt',
+          'updatedAt',
+          'lastStudiedAt'
+        ])
+        && data.id is string
+        && data.id == deckId
+        && data.userId is string
+        && data.userId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.deckType is string
+        && (data.deckType == 'flashcards' || data.deckType == 'quiz')
+        && (!('difficulty' in data) || (data.difficulty is string && data.difficulty.size() <= 30))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 30))
+        && data.itemsJson is string
+        && data.itemsJson.size() <= 50000
+        && (!('createdAt' in data) || data.createdAt is int)
+        && (!('updatedAt' in data) || data.updatedAt is int)
+        && (!('lastStudiedAt' in data) || data.lastStudiedAt is int);
+    }
+
+    function isValidStudyNote(data, userId, noteId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'title',
+          'subject',
+          'markdownContent',
+          'structuredJson',
+          'sourceChatId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == noteId
+        && data.userId is string
+        && data.userId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && (!('subject' in data) || (data.subject is string && data.subject.size() <= 60))
+        && data.markdownContent is string
+        && data.markdownContent.size() <= 50000
+        && (!('structuredJson' in data) || (data.structuredJson is string && data.structuredJson.size() <= 50000))
+        && (!('sourceChatId' in data) || (data.sourceChatId is string && data.sourceChatId.size() <= 120))
+        && (!('createdAt' in data) || data.createdAt is int)
+        && (!('updatedAt' in data) || data.updatedAt is int);
+    }
+
+    function isValidCustomTool(data, userId, toolId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'name',
+          'iconName',
+          'colorHex',
+          'description',
+          'instruction',
+          'fieldsJson',
+          'outputFormat',
+          'sampleInput',
+          'isImported',
+          'isTrusted',
+          'allowMemoryAccess',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == toolId
+        && data.userId is string
+        && data.userId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && (!('iconName' in data) || (data.iconName is string && data.iconName.size() <= 40))
+        && (!('colorHex' in data) || (data.colorHex is string && data.colorHex.size() <= 20))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.instruction is string
+        && data.instruction.size() >= 1
+        && data.instruction.size() <= 1500
+        && (!('fieldsJson' in data) || (data.fieldsJson is string && data.fieldsJson.size() <= 10000))
+        && (!('outputFormat' in data) || (data.outputFormat is string && data.outputFormat.size() <= 40))
+        && (!('sampleInput' in data) || (data.sampleInput is string && data.sampleInput.size() <= 1000))
+        && (!('isImported' in data) || data.isImported is bool)
+        && (!('isTrusted' in data) || data.isTrusted is bool)
+        && (!('allowMemoryAccess' in data) || data.allowMemoryAccess is bool)
+        && (!('createdAt' in data) || data.createdAt is int)
+        && (!('updatedAt' in data) || data.updatedAt is int);
+    }
+
+    function isValidScheduledTask(data, userId, taskId) {
+      return hasOnlyAllowedFields([
+          'taskId',
+          'ownerId',
+          'title',
+          'description',
+          'actionPlan',
+          'scheduleType',
+          'scheduledAt',
+          'timezone',
+          'recurrence',
+          'executionStatus',
+          'requiredIntegrations',
+          'approvalStatus',
+          'notificationPreferences',
+          'createdAt',
+          'updatedAt',
+          'lastExecutedAt',
+          'nextExecutionAt',
+          'idempotencyKey',
+          'lastResultSummary',
+          'lastErrorReason',
+          'retryCount'
+        ])
+        && data.taskId is string
+        && data.taskId == taskId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.actionPlan is string
+        && data.actionPlan.size() <= 50000
+        && data.scheduleType is string
+        && (data.scheduleType == 'ONE_TIME' || data.scheduleType == 'RECURRING' || data.scheduleType == 'CONDITIONAL' || data.scheduleType == 'MULTI_STEP_WORKFLOW')
+        && data.scheduledAt is int
+        && data.timezone is string
+        && data.timezone.size() >= 1
+        && data.timezone.size() <= 80
+        && data.recurrence is string
+        && data.recurrence.size() <= 1000
+        && data.executionStatus is string
+        && (
+          data.executionStatus == 'DRAFT' ||
+          data.executionStatus == 'AWAITING_CONFIRMATION' ||
+          data.executionStatus == 'SCHEDULED' ||
+          data.executionStatus == 'QUEUED' ||
+          data.executionStatus == 'RUNNING' ||
+          data.executionStatus == 'AWAITING_PERMISSION' ||
+          data.executionStatus == 'AWAITING_USER_APPROVAL' ||
+          data.executionStatus == 'RETRYING' ||
+          data.executionStatus == 'COMPLETED' ||
+          data.executionStatus == 'FAILED' ||
+          data.executionStatus == 'CANCELLED' ||
+          data.executionStatus == 'PAUSED'
+        )
+        && data.requiredIntegrations is list
+        && data.requiredIntegrations.size() <= 20
+        && data.approvalStatus is string
+        && data.approvalStatus.size() <= 40
+        && data.notificationPreferences is string
+        && data.notificationPreferences.size() <= 2000
+        && data.createdAt is int
+        && data.updatedAt is int
+        && data.lastExecutedAt is int
+        && data.nextExecutionAt is int
+        && (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() <= 128))
+        && (!('lastResultSummary' in data) || (data.lastResultSummary is string && data.lastResultSummary.size() <= 10000))
+        && (!('lastErrorReason' in data) || (data.lastErrorReason is string && data.lastErrorReason.size() <= 2000))
+        && (!('retryCount' in data) || (data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 10));
+    }
+
+    function isValidIntegrationConnection(data, userId, integrationId) {
+      return hasOnlyAllowedFields([
+          'integrationId',
+          'ownerId',
+          'serviceName',
+          'category',
+          'connectionStatus',
+          'grantedScopes',
+          'accountLabel',
+          'credentialReferenceId',
+          'connectedAt',
+          'expiresAt',
+          'updatedAt'
+        ])
+        && data.integrationId is string
+        && data.integrationId == integrationId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.serviceName is string
+        && data.serviceName.size() >= 1
+        && data.serviceName.size() <= 100
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 40
+        && data.connectionStatus is string
+        && (
+          data.connectionStatus == 'CONNECTED' ||
+          data.connectionStatus == 'AVAILABLE' ||
+          data.connectionStatus == 'NEEDS_ATTENTION' ||
+          data.connectionStatus == 'EXPIRED' ||
+          data.connectionStatus == 'DISCONNECTED'
+        )
+        && data.grantedScopes is list
+        && data.grantedScopes.size() <= 30
+        && (!('accountLabel' in data) || (data.accountLabel is string && data.accountLabel.size() <= 200))
+        && (!('credentialReferenceId' in data) || (data.credentialReferenceId is string && data.credentialReferenceId.size() <= 256))
+        && (!('connectedAt' in data) || data.connectedAt is int)
+        && (!('expiresAt' in data) || data.expiresAt is int)
+        && data.updatedAt is int;
+    }
+
+    function isValidExecutionHistory(data, userId, executionId) {
+      return hasOnlyAllowedFields([
+          'executionId',
+          'taskId',
+          'ownerId',
+          'taskTitle',
+          'status',
+          'idempotencyKey',
+          'timelineJson',
+          'resultSummary',
+          'errorMessage',
+          'startedAt',
+          'completedAt'
+        ])
+        && data.executionId is string
+        && data.executionId == executionId
+        && data.taskId is string
+        && data.taskId.size() >= 1
+        && data.taskId.size() <= 128
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.taskTitle is string
+        && data.taskTitle.size() >= 1
+        && data.taskTitle.size() <= 200
+        && data.status is string
+        && (
+          data.status == 'RUNNING' ||
+          data.status == 'COMPLETED' ||
+          data.status == 'FAILED' ||
+          data.status == 'RETRYING' ||
+          data.status == 'CANCELLED' ||
+          data.status == 'AWAITING_PERMISSION' ||
+          data.status == 'AWAITING_USER_APPROVAL'
+        )
+        && data.idempotencyKey is string
+        && data.idempotencyKey.size() >= 1
+        && data.idempotencyKey.size() <= 128
+        && data.timelineJson is string
+        && data.timelineJson.size() <= 50000
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 20000))
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 2000))
+        && data.startedAt is int
+        && data.completedAt is int;
+    }
+
+    function isValidTaskPermissionRecord(data, userId, permissionId) {
+      return hasOnlyAllowedFields([
+          'permissionId',
+          'ownerId',
+          'permissionType',
+          'status',
+          'updatedAt'
+        ])
+        && data.permissionId is string
+        && data.permissionId == permissionId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.permissionType is string
+        && data.permissionType.size() >= 1
+        && data.permissionType.size() <= 80
+        && data.status is string
+        && (
+          data.status == 'GRANTED' ||
+          data.status == 'DENIED' ||
+          data.status == 'NOT_REQUESTED' ||
+          data.status == 'REQUIRES_SETTINGS'
+        )
+        && data.updatedAt is int;
+    }
+
+    function isValidInstalledPlugin(data, userId, pluginId) {
+      return hasOnlyAllowedFields([
+          'pluginId',
+          'ownerId',
+          'name',
+          'installedVersion',
+          'manifestVersion',
+          'installationStatus',
+          'isEnabled',
+          'registeredToolIds',
+          'grantedPermissions',
+          'packageSignatureHash',
+          'installedAt',
+          'updatedAt'
+        ])
+        && data.pluginId is string
+        && data.pluginId == pluginId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 140
+        && data.installedVersion is string
+        && data.installedVersion.size() >= 1
+        && data.installedVersion.size() <= 40
+        && data.manifestVersion is string
+        && data.manifestVersion.size() >= 1
+        && data.manifestVersion.size() <= 40
+        && data.installationStatus is string
+        && (
+          data.installationStatus == 'INSTALLED' ||
+          data.installationStatus == 'AWAITING_AUTHORIZATION' ||
+          data.installationStatus == 'UPDATE_AVAILABLE' ||
+          data.installationStatus == 'DISABLED'
+        )
+        && data.isEnabled is bool
+        && data.registeredToolIds is list
+        && data.registeredToolIds.size() <= 40
+        && (!('grantedPermissions' in data) || (data.grantedPermissions is list && data.grantedPermissions.size() <= 40))
+        && (!('packageSignatureHash' in data) || (data.packageSignatureHash is string && data.packageSignatureHash.size() <= 256))
+        && data.installedAt is int
+        && data.updatedAt is int;
+    }
+
+    function isValidPluginExecutionLog(data, userId, logId) {
+      return hasOnlyAllowedFields([
+          'logId',
+          'ownerId',
+          'pluginId',
+          'pluginName',
+          'toolId',
+          'toolName',
+          'inputSummary',
+          'outputSummary',
+          'status',
+          'wasConfirmedByUser',
+          'executedAt'
+        ])
+        && data.logId is string
+        && data.logId == logId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.pluginId is string
+        && data.pluginId.size() >= 1
+        && data.pluginId.size() <= 100
+        && data.pluginName is string
+        && data.pluginName.size() >= 1
+        && data.pluginName.size() <= 140
+        && data.toolId is string
+        && data.toolId.size() >= 1
+        && data.toolId.size() <= 100
+        && data.toolName is string
+        && data.toolName.size() >= 1
+        && data.toolName.size() <= 140
+        && (!('inputSummary' in data) || (data.inputSummary is string && data.inputSummary.size() <= 5000))
+        && (!('outputSummary' in data) || (data.outputSummary is string && data.outputSummary.size() <= 10000))
+        && data.status is string
+        && (
+          data.status == 'COMPLETED' ||
+          data.status == 'FAILED' ||
+          data.status == 'BLOCKED_DEPENDENCY' ||
+          data.status == 'AWAITING_CONFIRMATION'
+        )
+        && data.wasConfirmedByUser is bool
+        && data.executedAt is int;
+    }
+
+    function isValidProject(data, userId, projectId) {
+      return hasOnlyAllowedFields([
+          'id',
+          'userId',
+          'name',
+          'description',
+          'iconName',
+          'instructions',
+          'useAccountMemory',
+          'isPrivate',
+          'isArchived',
+          'archivedAt',
+          'isPinnedToHome',
+          'pinnedAt',
+          'projectStatus',
+          'preferencesJson',
+          'schemaVersion',
+          'chatCount',
+          'lastActivityAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == projectId
+        && data.userId is string
+        && data.userId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && (!('description' in data) || (data.description is string && data.description.size() <= 280))
+        && (!('iconName' in data) || (data.iconName is string && data.iconName.size() <= 40))
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 4000))
+        && (!('useAccountMemory' in data) || data.useAccountMemory is bool)
+        && (!('isPrivate' in data) || data.isPrivate is bool)
+        && (!('isArchived' in data) || data.isArchived is bool)
+        && (!('archivedAt' in data) || data.archivedAt is int)
+        && (!('isPinnedToHome' in data) || data.isPinnedToHome is bool)
+        && (!('pinnedAt' in data) || data.pinnedAt is int)
+        && (!('projectStatus' in data) || (data.projectStatus is string && (
+          data.projectStatus == 'ACTIVE' ||
+          data.projectStatus == 'ON_HOLD' ||
+          data.projectStatus == 'COMPLETED'
+        )))
+        && (!('preferencesJson' in data) || (data.preferencesJson is string && data.preferencesJson.size() <= 4000))
+        && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100))
+        && (!('chatCount' in data) || (data.chatCount is int && data.chatCount >= 0 && data.chatCount <= 100000))
+        && (!('lastActivityAt' in data) || data.lastActivityAt is int)
+        && data.createdAt is int
+        && data.updatedAt is int;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && (
+          (hasRequiredFields(['userId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+            && isValidUserProfile(request.resource.data, userId))
+          || isValidUserPersonalizationOnly(request.resource.data)
+        );
+      allow update: if isOwner(userId)
+        && (
+          (hasRequiredFields(['userId', 'email', 'displayName', 'createdAt', 'updatedAt'])
+            && isValidUserProfile(request.resource.data, userId)
+            && (!('userId' in resource.data) || request.resource.data.userId == resource.data.userId)
+            && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt))
+          || isValidUserPersonalizationOnly(request.resource.data)
+        );
+      allow delete: if isOwner(userId);
+
+      match /sessions/{sessionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && hasRequiredFields(['userId', 'title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt'])
+          && isValidChatSession(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && hasRequiredFields(['userId', 'title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt'])
+          && isValidChatSession(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+
+        match /messages/{messageId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId)
+            && hasRequiredFields(['userId', 'sessionId', 'role', 'text', 'usedWebSearch', 'createdAt'])
+            && isValidChatMessage(request.resource.data, userId, sessionId);
+          allow update: if isOwner(userId)
+            && hasRequiredFields(['userId', 'sessionId', 'role', 'text', 'usedWebSearch', 'createdAt'])
+            && isValidChatMessage(request.resource.data, userId, sessionId)
+            && request.resource.data.userId == resource.data.userId
+            && request.resource.data.sessionId == resource.data.sessionId
+            && request.resource.data.createdAt == resource.data.createdAt;
+          allow delete: if isOwner(userId);
+        }
+      }
+
+      match /personas/{personaId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields(['id', 'userId', 'name', 'instruction'])
+          && isValidPersona(request.resource.data, userId, personaId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /memories/{memoryId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields(['id', 'userId', 'content', 'createdAt'])
+          && isValidMemory(request.resource.data, userId, memoryId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /decks/{deckId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields(['id', 'userId', 'title', 'deckType', 'itemsJson'])
+          && isValidStudyDeck(request.resource.data, userId, deckId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /notes/{noteId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields(['id', 'userId', 'title', 'markdownContent'])
+          && isValidStudyNote(request.resource.data, userId, noteId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /tools/{toolId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields(['id', 'userId', 'name', 'instruction'])
+          && isValidCustomTool(request.resource.data, userId, toolId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /projects/{projectId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'projects');
+        allow create: if isOwner(userId) && featureEnabled(userId, 'projects')
+          && hasRequiredFields(['id', 'userId', 'name', 'createdAt', 'updatedAt'])
+          && isValidProject(request.resource.data, userId, projectId);
+        allow update: if isOwner(userId) && featureEnabled(userId, 'projects')
+          && hasRequiredFields(['id', 'userId', 'name', 'createdAt', 'updatedAt'])
+          && isValidProject(request.resource.data, userId, projectId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /automations/{automationId} {
+        allow get, list, delete: if canSyncPrivateMetadata(userId);
+        allow create, update: if canSyncPrivateMetadata(userId)
+          && validAutomation(request.resource.data, automationId);
+      }
+
+      match /action_approvals/{approvalId} {
+        allow get, list: if canSyncPrivateMetadata(userId);
+        allow create: if canSyncPrivateMetadata(userId)
+          && validApprovalMirror(request.resource.data, approvalId);
+        allow update: if canSyncPrivateMetadata(userId)
+          && validApprovalMirror(request.resource.data, approvalId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status','resultSummary','decidedAtMillis']);
+        allow delete: if canSyncPrivateMetadata(userId)
+          && approvalId.matches('apr_[a-zA-Z0-9_-]{1,90}');
+      }
+
+      match /scheduledTasks/{taskId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'schedule');
+        allow create: if isOwner(userId) && featureEnabled(userId, 'schedule')
+          && hasRequiredFields([
+            'taskId',
+            'ownerId',
+            'title',
+            'description',
+            'actionPlan',
+            'scheduleType',
+            'scheduledAt',
+            'timezone',
+            'recurrence',
+            'executionStatus',
+            'requiredIntegrations',
+            'approvalStatus',
+            'notificationPreferences',
+            'createdAt',
+            'updatedAt',
+            'lastExecutedAt',
+            'nextExecutionAt'
+          ])
+          && isValidScheduledTask(request.resource.data, userId, taskId);
+        allow update: if isOwner(userId) && featureEnabled(userId, 'schedule')
+          && hasRequiredFields([
+            'taskId',
+            'ownerId',
+            'title',
+            'description',
+            'actionPlan',
+            'scheduleType',
+            'scheduledAt',
+            'timezone',
+            'recurrence',
+            'executionStatus',
+            'requiredIntegrations',
+            'approvalStatus',
+            'notificationPreferences',
+            'createdAt',
+            'updatedAt',
+            'lastExecutedAt',
+            'nextExecutionAt'
+          ])
+          && isValidScheduledTask(request.resource.data, userId, taskId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.taskId == resource.data.taskId
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /integrations/{integrationId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'plugins');
+        allow create, update: if isOwner(userId) && featureEnabled(userId, 'plugins')
+          && hasRequiredFields([
+            'integrationId',
+            'ownerId',
+            'serviceName',
+            'category',
+            'connectionStatus',
+            'grantedScopes',
+            'updatedAt'
+          ])
+          && isValidIntegrationConnection(request.resource.data, userId, integrationId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /executionHistory/{executionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields([
+            'executionId',
+            'taskId',
+            'ownerId',
+            'taskTitle',
+            'status',
+            'idempotencyKey',
+            'timelineJson',
+            'startedAt',
+            'completedAt'
+          ])
+          && isValidExecutionHistory(request.resource.data, userId, executionId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /taskPermissions/{permissionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields([
+            'permissionId',
+            'ownerId',
+            'permissionType',
+            'status',
+            'updatedAt'
+          ])
+          && isValidTaskPermissionRecord(request.resource.data, userId, permissionId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /installedPlugins/{pluginId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'plugins');
+        allow create, update: if isOwner(userId) && featureEnabled(userId, 'plugins')
+          && hasRequiredFields([
+            'pluginId',
+            'ownerId',
+            'name',
+            'installedVersion',
+            'manifestVersion',
+            'installationStatus',
+            'isEnabled',
+            'registeredToolIds',
+            'installedAt',
+            'updatedAt'
+          ])
+          && isValidInstalledPlugin(request.resource.data, userId, pluginId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /pluginExecutionLogs/{logId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'plugins');
+        allow create, update: if isOwner(userId) && featureEnabled(userId, 'plugins')
+          && hasRequiredFields([
+            'logId',
+            'ownerId',
+            'pluginId',
+            'pluginName',
+            'toolId',
+            'toolName',
+            'status',
+            'wasConfirmedByUser',
+            'executedAt'
+          ])
+          && isValidPluginExecutionLog(request.resource.data, userId, logId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /spark_images/{imageId} {
+        allow read, create, update: if isOwner(userId) && featureEnabled(userId, 'images');
+        allow delete: if isOwner(userId);
+      }
+
+      match /spark_memory/{memoryId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /settings/{settingId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && (
+          (
+            settingId == 'personality'
+            && hasRequiredFields([
+              'userId',
+              'styleTone',
+              'warmth',
+              'enthusiasm',
+              'headersAndLists',
+              'emoji',
+              'updatedAt'
+            ])
+            && isValidPersonalitySettings(request.resource.data, userId)
+          ) || (
+            settingId == 'voice'
+            && hasRequiredFields([
+              'userId',
+              'voiceId',
+              'tone',
+              'language',
+              'updatedAt'
+            ])
+            && isValidVoiceSettings(request.resource.data, userId)
+          ) || (
+            settingId == 'notifications'
+            && hasRequiredFields([
+              'userId',
+              'muteAll',
+              'quietHoursEnabled',
+              'quietStartMinute',
+              'quietEndMinute',
+              'dailyTipMinute',
+              'schedules',
+              'sparkAgent',
+              'responses',
+              'tasks',
+              'personalizedTips',
+              'usage',
+              'projects',
+              'updatedAt'
+            ])
+            && isValidNotificationSettings(request.resource.data, userId)
+          )
+        );
+        allow delete: if isOwner(userId);
+      }
+
+      match /memory_summary/{summaryId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && summaryId == 'current'
+          && hasRequiredFields([
+            'userId',
+            'overview',
+            'sectionsJson',
+            'memoryCountAtGeneration',
+            'generatedAt',
+            'updatedAt'
+          ])
+          && isValidMemorySummary(request.resource.data, userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /modes/{modeId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && hasRequiredFields([
+            'id',
+            'userId',
+            'name',
+            'styleTone',
+            'warmth',
+            'enthusiasm',
+            'headersAndLists',
+            'emoji'
+          ])
+          && isValidSparkMode(request.resource.data, userId, modeId);
+        allow delete: if isOwner(userId);
+      }
+
+      // Status-only metadata for user plugins (connected, accountEmail, grantedScopes, connectedAt — never tokens)
+      match /plugins/{pluginId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'plugins');
+        allow create, update: if isOwner(userId) && featureEnabled(userId, 'plugins')
+          && request.resource.data.keys().hasOnly([
+            'pluginId',
+            'connected',
+            'accountEmail',
+            'grantedScopes',
+            'connectedAt',
+            'updatedAt'
+          ])
+          && request.resource.data.connected is bool
+          && (!('pluginId' in request.resource.data) || (request.resource.data.pluginId is string && request.resource.data.pluginId.size() <= 100))
+          && (!('accountEmail' in request.resource.data) || (request.resource.data.accountEmail is string && request.resource.data.accountEmail.size() <= 254))
+          && (!('grantedScopes' in request.resource.data) || (request.resource.data.grantedScopes is list && request.resource.data.grantedScopes.size() <= 25))
+          && (!('connectedAt' in request.resource.data) || request.resource.data.connectedAt is int)
+          && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is int);
+        allow delete: if isOwner(userId);
+      }
+
+      // Server-only encrypted Google OAuth access/refresh tokens (never readable/writable from Android client)
+      match /private_google_tokens/{integrationId} {
+        allow read, write: if false;
+      }
+
+      // Non-secret Google plugin connection metadata written only by Firebase Cloud Functions
+      match /google_connections/{integrationId} {
+        allow get, list: if isOwner(userId) && featureEnabled(userId, 'plugins');
+        allow write: if false;
+      }
+    }
+
+    // =========================================================================
+    // =========================================================================
+    // STEP 11: NOTIFICATION SETTINGS (users/{uid}/settings/notifications)
+    // =========================================================================
+
+    function isValidNotifDeliveryMode(val) {
+      return val is string && (
+        val == 'push_and_in_app' ||
+        val == 'in_app_only' ||
+        val == 'off'
+      );
+    }
+
+    function isValidNotificationSettings(data, userId) {
+      return hasOnlyAllowedFields([
+          'userId',
+          'muteAll',
+          'quietHoursEnabled',
+          'quietStartMinute',
+          'quietEndMinute',
+          'dailyTipMinute',
+          'schedules',
+          'sparkAgent',
+          'responses',
+          'tasks',
+          'personalizedTips',
+          'usage',
+          'projects',
+          'updatedAt'
+        ])
+        && data.userId is string
+        && data.userId == userId
+        && data.muteAll is bool
+        && data.quietHoursEnabled is bool
+        && data.quietStartMinute is int
+        && data.quietStartMinute >= 0
+        && data.quietStartMinute <= 1439
+        && data.quietEndMinute is int
+        && data.quietEndMinute >= 0
+        && data.quietEndMinute <= 1439
+        && data.dailyTipMinute is int
+        && data.dailyTipMinute >= 0
+        && data.dailyTipMinute <= 1439
+        && isValidNotifDeliveryMode(data.schedules)
+        && isValidNotifDeliveryMode(data.sparkAgent)
+        && isValidNotifDeliveryMode(data.responses)
+        && isValidNotifDeliveryMode(data.tasks)
+        && isValidNotifDeliveryMode(data.personalizedTips)
+        && isValidNotifDeliveryMode(data.usage)
+        && isValidNotifDeliveryMode(data.projects)
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    // =========================================================================
+    // STEP 10: PARENTAL CONTROLS & SMART FAMILY MANAGEMENT
+    // =========================================================================
+
+    function isAuthorizedParentForChild(parentUid, childUid) {
+      return isAuthenticated()
+        && request.auth.uid == parentUid
+        && parentUid != childUid
+        && (
+          (exists(/databases/$(database)/documents/families/$(parentUid + '_' + childUid))
+            && get(/databases/$(database)/documents/families/$(parentUid + '_' + childUid)).data.status == 'active')
+          ||
+          (existsAfter(/databases/$(database)/documents/families/$(parentUid + '_' + childUid))
+            && getAfter(/databases/$(database)/documents/families/$(parentUid + '_' + childUid)).data.status == 'active')
+        );
+    }
+
+    function isValidFamilyInvite(data, inviteId) {
+      return hasOnlyAllowedFields([
+          'inviteId',
+          'fromUid',
+          'fromName',
+          'fromEmail',
+          'inviteMethod',
+          'toEmail',
+          'phoneHash',
+          'relation',
+          'status',
+          'code',
+          'acceptedByUid',
+          'acceptedByName',
+          'createdAt',
+          'expiresAt',
+          'updatedAt'
+        ])
+        && data.inviteId is string
+        && data.inviteId == inviteId
+        && data.fromUid is string
+        && data.fromUid.size() >= 1
+        && data.fromUid.size() <= 128
+        && data.fromName is string
+        && data.fromName.size() >= 1
+        && data.fromName.size() <= 100
+        && (!('fromEmail' in data) || (data.fromEmail is string && data.fromEmail.size() <= 254))
+        && data.inviteMethod is string
+        && (data.inviteMethod == 'email' || data.inviteMethod == 'phone')
+        && (
+          (data.inviteMethod == 'email'
+            && ('toEmail' in data)
+            && data.toEmail is string
+            && data.toEmail.size() >= 3
+            && data.toEmail.size() <= 254
+            && !('phoneHash' in data))
+          ||
+          (data.inviteMethod == 'phone'
+            && ('phoneHash' in data)
+            && data.phoneHash is string
+            && data.phoneHash.size() == 64
+            && !('toEmail' in data))
+        )
+        && data.relation is string
+        && (data.relation == 'parent' || data.relation == 'child')
+        && data.status is string
+        && (
+          data.status == 'pending' ||
+          data.status == 'accepted' ||
+          data.status == 'declined' ||
+          data.status == 'expired' ||
+          data.status == 'cancelled'
+        )
+        && data.code is string
+        && data.code.size() == 8
+        && (!('acceptedByUid' in data) || (data.acceptedByUid is string && data.acceptedByUid.size() <= 128))
+        && (!('acceptedByName' in data) || (data.acceptedByName is string && data.acceptedByName.size() <= 100))
+        && data.createdAt is int
+        && data.createdAt > 0
+        && data.expiresAt is int
+        && data.expiresAt > data.createdAt
+        && data.updatedAt is int
+        && data.updatedAt >= data.createdAt;
+    }
+
+    function isValidFamilyLink(data, linkId) {
+      return hasOnlyAllowedFields([
+          'linkId',
+          'parentUid',
+          'parentName',
+          'parentEmail',
+          'childUid',
+          'childName',
+          'childEmail',
+          'status',
+          'inviteId',
+          'unlinkedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.linkId is string
+        && data.linkId == linkId
+        && data.parentUid is string
+        && data.parentUid.size() >= 1
+        && data.parentUid.size() <= 128
+        && data.childUid is string
+        && data.childUid.size() >= 1
+        && data.childUid.size() <= 128
+        && data.parentUid != data.childUid
+        && data.linkId == (data.parentUid + '_' + data.childUid)
+        && data.parentName is string
+        && data.parentName.size() >= 1
+        && data.parentName.size() <= 100
+        && (!('parentEmail' in data) || (data.parentEmail is string && data.parentEmail.size() <= 254))
+        && data.childName is string
+        && data.childName.size() >= 1
+        && data.childName.size() <= 100
+        && (!('childEmail' in data) || (data.childEmail is string && data.childEmail.size() <= 254))
+        && data.status is string
+        && (data.status == 'active' || data.status == 'unlinked')
+        && data.inviteId is string
+        && data.inviteId.size() >= 1
+        && data.inviteId.size() <= 128
+        && (!('unlinkedByUid' in data) || (data.unlinkedByUid is string && data.unlinkedByUid.size() <= 128))
+        && data.createdAt is int
+        && data.createdAt > 0
+        && data.updatedAt is int
+        && data.updatedAt >= data.createdAt;
+    }
+
+    function isValidParentalControls(data, childUid) {
+      return hasOnlyAllowedFields([
+          'childUid',
+          'parentUid',
+          'parentName',
+          'dailyLimitEnabled',
+          'dailyLimitMinutes',
+          'quietHoursEnabled',
+          'quietStartMinuteOfDay',
+          'quietEndMinuteOfDay',
+          'quietDaysMask',
+          'timezoneId',
+          'imageGenAllowed',
+          'webSearchAllowed',
+          'pluginsAllowed',
+          'phoneControlAllowed',
+          'voiceAllowed',
+          'contentSafetyMode',
+          'updatedAt'
+        ])
+        && data.childUid is string
+        && data.childUid == childUid
+        && data.parentUid is string
+        && data.parentUid.size() >= 1
+        && data.parentUid.size() <= 128
+        && data.parentUid != childUid
+        && data.parentName is string
+        && data.parentName.size() >= 1
+        && data.parentName.size() <= 100
+        && data.dailyLimitEnabled is bool
+        && data.dailyLimitMinutes is int
+        && data.dailyLimitMinutes >= 5
+        && data.dailyLimitMinutes <= 1440
+        && data.quietHoursEnabled is bool
+        && data.quietStartMinuteOfDay is int
+        && data.quietStartMinuteOfDay >= 0
+        && data.quietStartMinuteOfDay <= 1439
+        && data.quietEndMinuteOfDay is int
+        && data.quietEndMinuteOfDay >= 0
+        && data.quietEndMinuteOfDay <= 1439
+        && data.quietDaysMask is int
+        && data.quietDaysMask >= 0
+        && data.quietDaysMask <= 127
+        && data.timezoneId is string
+        && data.timezoneId.size() >= 1
+        && data.timezoneId.size() <= 80
+        && data.imageGenAllowed is bool
+        && data.webSearchAllowed is bool
+        && data.pluginsAllowed is bool
+        && data.phoneControlAllowed is bool
+        && data.voiceAllowed is bool
+        && data.contentSafetyMode is string
+        && (data.contentSafetyMode == 'standard' || data.contentSafetyMode == 'strict')
+        && data.updatedAt is int
+        && data.updatedAt > 0;
+    }
+
+    function isValidFamilyUsage(data, childUid) {
+      return hasOnlyAllowedFields([
+          'childUid',
+          'parentUid',
+          'dayEpoch',
+          'dateLabel',
+          'usedMinutesToday',
+          'weeklyMinutesJson',
+          'updatedAt'
+        ])
+        && data.childUid is string
+        && data.childUid == childUid
+        && data.parentUid is string
+        && data.parentUid.size() >= 1
+        && data.parentUid.size() <= 128
+        && data.dayEpoch is int
+        && data.dayEpoch >= 0
+        && data.dateLabel is string
+        && data.dateLabel.size() >= 8
+        && data.dateLabel.size() <= 16
+        && data.usedMinutesToday is int
+        && data.usedMinutesToday >= 0
+        && data.usedMinutesToday <= 1440
+        && data.weeklyMinutesJson is string
+        && data.weeklyMinutesJson.size() <= 1000
+        && data.updatedAt is int
+        && data.updatedAt > 0;
+    }
+
+    match /familyInvites/{inviteId} {
+      allow get: if isAuthenticated() && (
+        resource == null
+        || resource.data.fromUid == request.auth.uid
+        || ('acceptedByUid' in resource.data && resource.data.acceptedByUid == request.auth.uid)
+        || ('toEmail' in resource.data && request.auth.token.email != null && resource.data.toEmail == request.auth.token.email.lower())
+        || resource.data.status == 'pending'
+      );
+      allow list: if isAuthenticated() && (
+        resource.data.fromUid == request.auth.uid
+        || ('acceptedByUid' in resource.data && resource.data.acceptedByUid == request.auth.uid)
+        || ('toEmail' in resource.data && request.auth.token.email != null && resource.data.toEmail == request.auth.token.email.lower())
+        || resource.data.status == 'pending'
+      );
+      allow create: if isAuthenticated()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && isValidFamilyInvite(request.resource.data, inviteId)
+        && (!('toEmail' in request.resource.data) || request.auth.token.email == null || request.resource.data.toEmail != request.auth.token.email.lower());
+      allow update: if isAuthenticated()
+        && isValidFamilyInvite(request.resource.data, inviteId)
+        && request.resource.data.inviteId == resource.data.inviteId
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.relation == resource.data.relation
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && (
+          // Sender can cancel or expire their own pending invite
+          (request.auth.uid == resource.data.fromUid
+            && (request.resource.data.status == 'cancelled' || request.resource.data.status == 'expired'))
+          ||
+          // Non-sender recipient can accept or decline a pending invite
+          (request.auth.uid != resource.data.fromUid
+            && resource.data.status == 'pending'
+            && (request.resource.data.status == 'accepted' || request.resource.data.status == 'declined')
+            && (!('acceptedByUid' in request.resource.data) || request.resource.data.acceptedByUid == request.auth.uid))
+        );
+      allow delete: if isAuthenticated() && resource.data.fromUid == request.auth.uid;
+    }
+
+    match /families/{linkId} {
+      allow get: if isAuthenticated() && (
+        resource == null
+        || resource.data.parentUid == request.auth.uid
+        || resource.data.childUid == request.auth.uid
+      );
+      allow list: if isAuthenticated() && (
+        resource.data.parentUid == request.auth.uid
+        || resource.data.childUid == request.auth.uid
+      );
+      allow create: if isAuthenticated()
+        && (request.auth.uid == request.resource.data.parentUid || request.auth.uid == request.resource.data.childUid)
+        && request.resource.data.status == 'active'
+        && isValidFamilyLink(request.resource.data, linkId);
+      allow update: if isAuthenticated()
+        && (resource.data.parentUid == request.auth.uid || resource.data.childUid == request.auth.uid)
+        && isValidFamilyLink(request.resource.data, linkId)
+        && request.resource.data.parentUid == resource.data.parentUid
+        && request.resource.data.childUid == resource.data.childUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated()
+        && (resource.data.parentUid == request.auth.uid || resource.data.childUid == request.auth.uid);
+    }
+
+    match /parentalControls/{childUid} {
+      allow get: if isAuthenticated() && (
+        request.auth.uid == childUid
+        || (resource != null && isAuthorizedParentForChild(resource.data.parentUid, childUid))
+        || (resource == null && request.auth.uid != childUid)
+      );
+      allow list: if isAuthenticated() && (
+        request.auth.uid == childUid
+        || isAuthorizedParentForChild(resource.data.parentUid, childUid)
+      );
+      // Strictly parent-only write access: a child can NEVER create, modify, or delete parentalControls
+      allow create, update: if isAuthorizedParentForChild(request.resource.data.parentUid, childUid)
+        && isValidParentalControls(request.resource.data, childUid);
+      allow delete: if isAuthenticated()
+        && resource != null
+        && resource.data.parentUid == request.auth.uid
+        && request.auth.uid != childUid;
+    }
+
+    match /familyUsage/{childUid} {
+      allow get: if isAuthenticated() && (
+        request.auth.uid == childUid
+        || (resource != null && isAuthorizedParentForChild(resource.data.parentUid, childUid))
+        || (resource == null && request.auth.uid != childUid)
+      );
+      allow list: if isAuthenticated() && (
+        request.auth.uid == childUid
+        || isAuthorizedParentForChild(resource.data.parentUid, childUid)
+      );
+      allow create, update: if isAuthenticated()
+        && request.auth.uid == childUid
+        && isValidFamilyUsage(request.resource.data, childUid);
+      allow delete: if isAuthenticated() && request.auth.uid == childUid;
+    }
+  }
+}
+

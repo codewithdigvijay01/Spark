@@ -1,0 +1,117 @@
+openapi: 3.0.3
+info:
+  title: Spark Studio diagnostic routes
+  description: Read-only subset for Checkpoint 1. Refer to the server for write and event contracts.
+  version: 1.4.1-cp1
+security:
+  - firebase: []
+components:
+  securitySchemes:
+    firebase:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID token
+  headers:
+    requestId:
+      description: Request correlation UUID returned by the upgraded service
+      schema: {type: string, format: uuid}
+  responses:
+    Failure:
+      description: JSON service error. A proxy may instead return HTML or a redirect. Never follow redirects with credentials.
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/requestId'}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, error]
+            properties:
+              code: {type: string}
+              error: {type: string}
+paths:
+  /health:
+    get:
+      security: []
+      summary: Public liveness
+      responses:
+        '200':
+          description: Studio API process
+          headers:
+            X-Request-ID: {$ref: '#/components/headers/requestId'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, version]
+                properties:
+                  service: {type: string, enum: [spark-studio]}
+                  version: {type: integer, enum: [3]}
+        default: {$ref: '#/components/responses/Failure'}
+  /ready:
+    get:
+      summary: Protected Code dispatch readiness
+      responses:
+        '200':
+          description: Worker heartbeat and accepting policy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [service, dispatch]
+                properties:
+                  service: {type: string}
+                  dispatch: {type: boolean, enum: [true]}
+        '503': {$ref: '#/components/responses/Failure'}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/tasks:
+    get:
+      summary: Recent tasks visible to this account
+      responses:
+        '200':
+          description: Owner-scoped list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                properties:
+                  tasks: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/models:
+    get:
+      summary: Code model catalog and worker status
+      responses:
+        '200':
+          description: Catalog metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models, worker]
+                properties:
+                  worker: {type: boolean}
+                  models: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Failure'}
+  /v1/chat/status:
+    get:
+      summary: Availability of the optional relay for an invited account
+      responses:
+        '200':
+          description: Disabled or enabled without generating text
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chat, chatCap, models]
+                properties:
+                  chat: {type: boolean}
+                  chatCap: {type: number}
+                  models:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, enabled]
+                      properties:
+                        id: {type: string}
+                        enabled: {type: boolean}
+        default: {$ref: '#/components/responses/Failure'}
