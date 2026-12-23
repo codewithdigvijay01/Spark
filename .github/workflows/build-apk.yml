@@ -2,18 +2,18 @@ name: Build Spark CP4 Debug APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, master ]
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: remix-spark-ai
 
     steps:
       - name: Checkout repository
@@ -27,18 +27,14 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
-        working-directory: remix-spark-ai
 
       - name: Ensure debug.keystore exists for debugConfig
-        working-directory: remix-spark-ai
         run: |
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
@@ -54,7 +50,6 @@ jobs:
 
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
-        working-directory: remix-spark-ai
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
